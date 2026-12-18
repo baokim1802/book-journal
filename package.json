@@ -5,7 +5,7 @@
   "type": "module",
   "description": "🍄 A cozy reading journal for the web and iPhone, with covers and characters filled in automatically.",
   "engines": {
-    "node": ">=22"
+    "node": ">=26"
   },
   "scripts": {
     "build": "node scripts/build.js",

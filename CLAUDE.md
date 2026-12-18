@@ -1,6 +1,6 @@
 # Book Journal
 
-Reading journal: a static website (GitHub Pages, installable on iPhone) on Supabase. Plain JavaScript modules, no dependencies, Node 22+. See `README.md`.
+Reading journal: a static website (GitHub Pages, installable on iPhone) on Supabase. Plain JavaScript modules, no dependencies, Node 26+. See `README.md`.
 
 - `app/rules.js` is a link to `supabase/functions/_shared/rules.js`: names and rules used by the website, the function and the scripts. New constants go there.
 - `supabase/schema.sql` must stay safe to run again on a database with data (`create table if not exists`; add `alter table … add column if not exists` for new columns).

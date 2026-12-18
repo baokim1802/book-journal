@@ -12,7 +12,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 
 ## Set it up
 
-You need Node 22 or newer (`nvm use`). There is nothing to install.
+You need Node 26 or newer (`nvm use`). There is nothing to install.
 
 ### 1. Database
 
