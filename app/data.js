@@ -1,0 +1,134 @@
+// Your journal in memory, and every change to it. A copy stays on this device so the app opens offline.
+import { API_FUNCTION, IMAGE_BUCKET, LOOKUP, STATUS } from './rules.js';
+import { today } from './stats.js';
+
+const COPY = 'book:data';
+const SESSION = 'book:session';
+const STALE_LOOKUP_MS = 3 * 60 * 1000; // a lookup never runs this long, so it was cut off
+
+export const TABLE = { BOOKS: 'book_books', READS: 'book_reads', SERIES: 'book_series', QUOTES: 'book_quotes', CHARACTERS: 'book_characters', GOALS: 'book_goals', KEYS: 'book_api_keys' };
+const NO_DATA = { books: [], reads: [], series: [], quotes: [], characters: [], goals: [] };
+
+export const sessionStorage = {
+  load() { try { return JSON.parse(localStorage.getItem(SESSION)); } catch { return null; } },
+  save(s) { if (s) localStorage.setItem(SESSION, JSON.stringify(s)); else localStorage.removeItem(SESSION); },
+};
+
+let db;
+let raw = NO_DATA;
+export const state = { books: [], series: [], quotes: [], characters: [], goals: [], offline: false };
+
+export function connect(client) {
+  db = client;
+  try { raw = { ...NO_DATA, ...JSON.parse(localStorage.getItem(COPY)) }; } catch { raw = NO_DATA; }
+  link();
+}
+
+/** Connects the rows: every book gets its reads, its series and its quotes. */
+function link() {
+  const series = new Map(raw.series.map((s) => [s.id, { ...s, books: [] }]));
+  const books = new Map(raw.books.map((b) => [b.id, { ...b, reads: [], quotes: [], series: series.get(b.series_id) ?? null }]));
+  for (const b of books.values()) b.series?.books.push(b);
+  for (const r of raw.reads) books.get(r.book_id)?.reads.push(r);
+  for (const b of books.values()) b.reads.sort((x, y) => (y.finished_on ?? '9999').localeCompare(x.finished_on ?? '9999')); // an open read first, then the newest
+  const withBook = (row) => ({ ...row, book: books.get(row.book_id) ?? null });
+  state.books = [...books.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title));
+  state.series = [...series.values()].sort((a, b) => a.name.localeCompare(b.name));
+  state.quotes = raw.quotes.map(withBook);
+  state.characters = raw.characters.map(withBook);
+  for (const q of state.quotes) q.book?.quotes.push(q);
+  state.goals = raw.goals;
+}
+
+const keepCopy = () => { try { localStorage.setItem(COPY, JSON.stringify(raw)); } catch { /* storage is full: the app still works online */ } };
+
+/** Loads everything from the account. Offline, the copy on this device stays in use. */
+export async function refresh() {
+  try {
+    const all = (table, order = 'id') => db.select(table, `select=*&order=${order}`);
+    const [books, reads, series, quotes, characters, goals] = await Promise.all([
+      all(TABLE.BOOKS), all(TABLE.READS), all(TABLE.SERIES), all(TABLE.QUOTES, 'created_at,id'), all(TABLE.CHARACTERS, 'created_at,id'), all(TABLE.GOALS, 'year'),
+    ]);
+    raw = { books, reads, series, quotes, characters, goals };
+    state.offline = false;
+    keepCopy();
+    link();
+  } catch (err) {
+    if (err.status) throw err;
+    state.offline = true;
+  }
+}
+
+export const bookById = (id) => state.books.find((b) => b.id === id);
+const searching = new Set(); // books this page is looking up right now
+export const isLookingUp = (book) => searching.has(book.id)
+  || (book.lookup_status === LOOKUP.PENDING && Date.now() - Date.parse(book.lookup_at) < STALE_LOOKUP_MS);
+/** Books to look up together. Ones that were not found are left out: try those one by one, with a better title. */
+export const missingDetails = () => state.books.filter((b) => ![LOOKUP.DONE, LOOKUP.NOT_FOUND].includes(b.lookup_status) && !isLookingUp(b));
+export const reading = () => state.books.filter((b) => b.status === STATUS.READING);
+
+// ---------- changes ----------
+
+export async function signOut() {
+  await db.signOut();
+  localStorage.removeItem(COPY);
+}
+
+export const addBook = ({ title, authors, status, day, language, format }) =>
+  db.rpc('book_add', { p_user: db.user.id, p_title: title, p_authors: authors, p_status: status, p_day: day, p_language: language, p_format: format });
+
+export const setStatus = (id, status, day = today()) => db.rpc('book_set_status', { p_book: id, p_status: status, p_day: day });
+export const saveRead = (book, read, started, finished) => db.rpc('book_save_read', { p_read: read, p_book: book, p_started: started, p_finished: finished });
+
+/** Adds a row, or changes the one with this id. */
+export const saveRow = (table, id, values) => (id ? db.update(table, `id=eq.${id}`, values) : db.insert(table, values));
+export const removeRow = (table, id) => db.remove(table, `id=eq.${id}`);
+
+export async function setGoal(year, target) {
+  if (target) await db.insert(TABLE.GOALS, { user_id: db.user.id, year, target }, 'user_id,year');
+  else await db.remove(TABLE.GOALS, `year=eq.${year}`);
+}
+
+/** Looks up details and cover. Takes up to two minutes; the search goes on if the page is closed. */
+export async function lookUp(bookId) {
+  searching.add(bookId);
+  try { return await db.invoke(API_FUNCTION, { bookId }); } finally { searching.delete(bookId); }
+}
+/** Copies a picture from the web into your account and makes it the cover. */
+export const coverFromLink = (bookId, coverUrl) => db.invoke(API_FUNCTION, { bookId, coverUrl });
+
+export async function uploadImage(file) {
+  const picture = await smallerPicture(file);
+  return db.upload(IMAGE_BUCKET, `${db.user.id}/${crypto.randomUUID()}.jpg`, picture);
+}
+
+/** Deletes pictures that are stored in your account. Links to other websites are left alone. */
+export async function removeImages(urls) {
+  for (const url of urls) {
+    const path = url?.split(`/${IMAGE_BUCKET}/`)[1];
+    if (path) await db.removeFile(IMAGE_BUCKET, path).catch(() => {}); // an orphaned picture does no harm
+  }
+}
+
+const MAX_SIDE = 1200;
+const JPEG_QUALITY = 0.85;
+/** Turns a photo into a JPEG of at most 1200 pixels. Throws when this browser can't open the file. */
+async function smallerPicture(file) {
+  let bitmap;
+  try { bitmap = await createImageBitmap(file); } catch { throw new Error(`This browser can't open "${file.name ?? 'the picture'}". Use a JPG or PNG.`); }
+  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
+}
+
+// ---------- settings ----------
+
+export const apiKeys = () => db.select(TABLE.KEYS, 'select=id,name,created_at,last_used_at&order=created_at,id');
+export const functionUrl = (baseUrl) => `${baseUrl.replace(/\/+$/, '')}/functions/v1/${API_FUNCTION}`;
+
+/** Notion ids already in the journal, so a second import only adds what is new. */
+export const importedBefore = () => Object.fromEntries(['series', 'books', 'quotes', 'characters'].map((k) =>
+  [k, new Map(raw[k].filter((r) => r.notion_id).map((r) => [r.notion_id, r.id]))]));
+export const importRows = (data) => db.rpc('book_import', { p_data: data });
+export const backup = () => JSON.stringify({ savedAt: new Date().toISOString(), ...raw }, null, 2);

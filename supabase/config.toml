@@ -1,0 +1,3 @@
+# The function checks who is calling by itself: the website sends a sign-in, iPhone Shortcuts send a key.
+[functions.book-api]
+verify_jwt = false

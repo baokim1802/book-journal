@@ -1,0 +1,14 @@
+node_modules/
+/dist/
+*.tmp
+
+# Your Notion export: personal, keep it on this computer
+/notion_export/
+
+# Book details found by /enrich before they are saved
+/enrich/
+
+# Sign-in of the command line scripts, and the Supabase CLI's own files
+.supabase-session.json
+supabase/.temp/
+.env
