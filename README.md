@@ -16,10 +16,10 @@ You need Node 22 or newer (`nvm use`). There is nothing to install.
 
 ### 1. Database
 
-1. In Supabase, create a project. The free plan allows two active projects. (It also works inside a project you already have: every name here starts with `book_` or `book-`.)
+1. In Supabase, create a project with a general name such as `personal-apps`: it can hold all your personal apps (book journal, budget, …). Every table, function and picture folder of this app starts with `book`, so apps don't mix. One account signs in to all of them, and they share the free plan's limits. A project you already have works too.
 2. **SQL Editor → New query**: paste all of [`supabase/schema.sql`](supabase/schema.sql) and run it.
 3. **Authentication → Sign In / Providers**: turn **off** "Allow new users to sign up". This matters: anyone who can sign up could use your lookups.
-4. **Authentication → URL Configuration**: set the **Site URL** to your website (`https://<you>.github.io/<repo>/`) and add it and `http://localhost:4341/` to the **Redirect URLs**.
+4. **Authentication → URL Configuration → Redirect URLs**: add your website (`https://<you>.github.io/<repo>/`) and `http://localhost:4341/`. Each app adds its own address here. The **Site URL** can only be one address: use the app you open most.
 5. **Authentication → Users → Add user**: create your own account.
 6. Put the **Project URL** and the **publishable key** (Project Settings → API Keys) into `supabase.config.json`. Both are safe to publish: without a sign-in they open nothing. Never put a secret key there.
 
