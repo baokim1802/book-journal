@@ -22,9 +22,11 @@ const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
 const PICKED = 'picked-'; // names of the buttons for favorite characters
-const TURN_MS = 10000; // how long Home shows one of the books you are reading
+const TURN_MS = 10000; // how long a book on Home or a quote is shown, at least
+const READ_MS = 65; // time to read one letter: a long quote stays longer
 const SLIDE_MS = 1600; // how long the change to the next book takes
 const SLIDE_FAST_MS = 700; // when you press a button
+const CAN_HOVER = matchMedia('(hover: hover)');
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 const SWIPE = 50; // pixels
 const PHONE = matchMedia('(max-width: 800px)');
@@ -73,12 +75,16 @@ function draw() {
   turnByItself();
 }
 
-/** Changes the book on Home: the old one slides out at one side while the new one comes in from the other. */
+/** What slides: the book on Home and the quote on Quotes, each with the function that draws it. */
+const SLIDESHOWS = [['.now', pages.nowPanel], ['.page:has(.big-quote)', pages.quotes]];
+
+/** Goes to another book or quote: the old one slides out at one side while the new one comes in from the other. */
 function slideTo(index, duration) {
-  const forward = index > (Number(where().params.get('i')) || 0) || index === 0 && duration === SLIDE_MS; // by itself it always goes on to the right
+  const [box, html] = SLIDESHOWS.find(([selector]) => $main.querySelector(selector));
+  const forward = index > Number($main.querySelector('.stage').dataset.at) || index === 0 && duration === SLIDE_MS; // by itself it always goes on to the right
   const old = $main.querySelector('.slide:not(.leaving)');
   setParam('i', index);
-  $main.querySelector('.now').outerHTML = pages.nowPanel(where().params);
+  $main.querySelector(box).outerHTML = html(where().params);
   if (STILL.matches) return;
   const away = forward ? 1 : -1;
   const move = (el, from, to) => el.animate([{ transform: `translateX(${from * 115}%)` }, { transform: `translateX(${to * 115}%)` }], { duration, easing: 'cubic-bezier(.6, 0, .2, 1)' });
@@ -90,17 +96,18 @@ function slideTo(index, duration) {
 }
 
 let turnTimer;
-/** On Home, goes slowly through the books you are reading. It waits while you point at the card or have a pop-up open. */
+/** Goes slowly through the books on Home and through your quotes. It waits while you use the keyboard there, point at the card or at something to press, select text, or have a pop-up open. */
 function turnByItself() {
   clearTimeout(turnTimer);
-  if (STILL.matches || !$main.querySelector('.now .turn')) return;
+  const stage = $main.querySelector('.stage');
+  if (STILL.matches || !(stage?.dataset.count > 1)) return;
+  const letters = $main.querySelector('.big-quote p')?.textContent.length ?? 0;
   turnTimer = setTimeout(() => {
-    const busy = $main.querySelector('.now :focus-visible') || (CAN_HOVER.matches && $main.querySelector('.now:hover'));
-    if (!busy && canRedraw()) {
-      slideTo(((Number(where().params.get('i')) || 0) + 1) % data.reading().length, SLIDE_MS);
-    }
+    const busy = $main.querySelector(':is(.now, .big-quote) :focus-visible') || !getSelection().isCollapsed
+      || (CAN_HOVER.matches && $main.querySelector('.now:hover, .big-quote :is(a, button):hover'));
+    if (!busy && canRedraw()) slideTo((Number(stage.dataset.at) + 1) % stage.dataset.count, SLIDE_MS);
     turnByItself();
-  }, TURN_MS);
+  }, Math.max(TURN_MS, letters * READ_MS));
 }
 
 /** Rows and columns that spread a few entries over the whole page: close to square, with few empty places, and never more than fit. */
@@ -506,7 +513,7 @@ const ACTIONS = {
   back: () => (cameFrom ? history.back() : location.replace('#/library')),
   set(el) {
     const { name, value, way } = el.dataset;
-    if (el.closest('.now')) {
+    if (el.closest('.now, .big-quote')) {
       slideTo(Number(value), SLIDE_FAST_MS);
       turnByItself();
     } else {

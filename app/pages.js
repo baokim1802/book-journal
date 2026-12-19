@@ -47,7 +47,7 @@ export function nowPanel(params) {
   const open = b.reads.find((r) => !r.finished_on);
   const words = [b.authors.join(', '), open && `Day ${daysBetween(open.started_on, today())}`].filter(Boolean).join(' · ');
   const last = books.length - 1;
-  return `<div class="now" data-swipe><div class="stage"><div class="slide">${bookLink(b, volume(b))}
+  return `<div class="now" data-swipe><div class="stage" data-at="${i}" data-count="${books.length}"><div class="slide">${bookLink(b, volume(b))}
     <div class="txt"><small>Reading now</small><h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
       <button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button></div></div></div>
     <div class="foot"><a class="under" href="${link('library', { shelf: STATUS.READING })}">Show all</a>
@@ -226,7 +226,7 @@ export function quotes(params) {
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
   return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
-    <div class="big-quote" data-swipe>${arrow('i', i - 1, 'Quote before', i > 0)}<div><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
+    <div class="big-quote" data-swipe>${arrow('i', i - 1, 'Quote before', i > 0)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
 }
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */

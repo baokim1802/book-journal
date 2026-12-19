@@ -6,7 +6,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 - **Home:** the books you have open (they turn slowly by themselves, or use <<, <, > and >>), a quote of the day, your latest finished books on a shelf, and the year in numbers: how many, in which language, and each month
 - **Library:** every book with its cover, author, rating, dates and characters, with search (accents don't matter) and filters by shelf, language, year, format and genre; Favorites shows every book you rated 9 or more, best first
 - **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, and authors
-- **Quotes:** one at a time, or several together with **All quotes**, each with a link to its book
+- **Quotes:** one at a time, turning by itself, or several together with **All quotes**, each with a link to its book
 - **Stats and calendar:** ratings, genres, authors, a yearly goal, and which days you were reading
 - **Settings:** the name of your journal, pink or evening colors, a background for Home and Quotes (window light, pressed flowers, water drop, watercolor, silk, open book, or a surprise each day), import, backup and Shortcut keys
 - **iPhone Shortcuts:** add a book, or move it to Reading or Finished, without opening the app
