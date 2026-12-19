@@ -16,6 +16,7 @@ const THEME = 'book:theme';
 const POLL_MS = 8000;
 const LOOKUPS_AT_ONCE = 2;
 const FAILURES_BEFORE_STOP = 3;
+const REDRAW_EVERY = 6; // books
 const UNAUTHORIZED = 401;
 const KEY_BYTES = 24;
 
@@ -58,15 +59,17 @@ async function reload() {
   scrollTo(0, y);
 }
 
+/** Redrawing while you type would take the text away. */
+const canRedraw = () => !$sheet.open && !document.hidden && !$main.contains(document.activeElement);
+
 let pollTimer;
 /** While a lookup is running, checks now and then whether it is done. */
 function watchLookups() {
   clearTimeout(pollTimer);
   if (bulk || !state.books.some(data.isLookingUp)) return;
   pollTimer = setTimeout(async () => {
-    // Not while you are typing: redrawing would take the text away.
-    if ($sheet.open || document.hidden || $main.contains(document.activeElement)) watchLookups();
-    else await run(reload);
+    if (canRedraw()) await run(reload);
+    else watchLookups();
   }, POLL_MS);
 }
 
@@ -241,8 +244,8 @@ function startLookup(id) {
 }
 
 let bulk = null;
-async function lookUpAll() {
-  const queue = data.missingDetails();
+/** Looks up a list of books, two at a time, and shows how far it is. */
+async function lookUpAll(queue) {
   const total = queue.length;
   let done = 0, failed = 0, inARow = 0, reason = '';
   bulk = { stop: false };
@@ -263,12 +266,13 @@ async function lookUpAll() {
       if (ok) inARow = 0;
       else { failed++; if (++inARow >= FAILURES_BEFORE_STOP) bulk.stop = true; }
       show();
+      if (done % REDRAW_EVERY === 0 && canRedraw()) await run(reload);
     }
   };
   await Promise.all(Array.from({ length: LOOKUPS_AT_ONCE }, worker));
   bulk = null;
   await run(reload);
-  reason ||= state.books.find((b) => b.lookup_status === LOOKUP.FAILED)?.lookup_error ?? '';
+  if (failed) reason ||= state.books.find((b) => b.lookup_status === LOOKUP.FAILED)?.lookup_error ?? '';
   toast(failed ? `${done - failed} looked up, ${failed} failed. ${reason}` : `✨ ${done} books looked up`, failed > 0);
 }
 
@@ -370,7 +374,8 @@ const ACTIONS = {
     if (book) location.hash = '#/library';
     await reload();
   },
-  bulk: lookUpAll,
+  bulk: () => lookUpAll(data.missingDetails()),
+  'bulk-covers': () => lookUpAll(data.missingCovers()),
   'stop-bulk': () => { bulk.stop = true; toast('Stopping after the books that are being looked up now.'); },
   'import-now': importNow,
   'new-key': () => openSheet('New key', form('key', '', `${field('Name', 'name', { value: 'iPhone', required: true })}${buttons()}`)),
@@ -444,7 +449,7 @@ function listen() {
   });
   addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
   // Coming back to the app shows what a Shortcut or another device added.
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && !$sheet.open && !$main.contains(document.activeElement)) run(reload); });
+  document.addEventListener('visibilitychange', () => { if (canRedraw()) run(reload); });
 }
 
 async function start() {

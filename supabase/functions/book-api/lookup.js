@@ -9,9 +9,10 @@ const MAX_SEARCHES = 5;
 const MAX_RESUMES = 3;
 const MAX_CANDIDATES = 6;
 const FETCH_TIMEOUT_MS = 10_000;
-const MAX_PAGE_BYTES = 2 * 1024 * 1024;
+const MAX_PAGE_BYTES = 4 * 1024 * 1024;
 const IMAGE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif' };
 const USER_AGENT = 'Mozilla/5.0 (compatible; BookJournal/1.0)';
+const TOO_LONG = 'The search took too long.';
 const STOP = { PAUSED: 'pause_turn', TOOL: 'tool_use', REFUSED: 'refusal' };
 
 const SAVE_TOOL = 'save_book';
@@ -39,7 +40,7 @@ const saveTool = {
     seriesName: text('Series name, spelled like the one already in the journal when it is there. Empty if none.'),
     seriesNumber: number('number', 'Place in the series, or null'),
     description: text('One or two sentences on what the book is about, without spoilers, in the language of the given title'),
-    pageUrls: list('Up to 4 https pages about this exact edition that show its cover: shops, publishers, Goodreads, reading sites'),
+    pageUrls: list('Up to 6 https pages, from your search results, about this book that show its cover. Start with its Goodreads page when there is one, then Wikipedia, Tiki, the publisher and reading sites. Many shops refuse visits, so give pages from different websites.'),
   }),
 };
 
@@ -72,7 +73,7 @@ async function askForTool(claude, { tool, tools, content, effort, signal }) {
     container = reply.container?.id ?? container;
     messages.push({ role: 'assistant', content: reply.content });
   }
-  throw new Error('The search took too long. Please try again.');
+  throw new Error(TOO_LONG);
 }
 
 function findDetails(claude, book, journal, signal) {
@@ -85,6 +86,7 @@ function findDetails(claude, book, journal, signal) {
     content: `Find the details of this book for my reading journal. Search the web, then call ${SAVE_TOOL}.
 Many of my books are Vietnamese editions, including Chinese web novels known by their Vietnamese title. Search in the language of the title.
 Leave a field empty or null when you did not find it. Do not guess.
+The cover matters most to me: search for this book's page on Goodreads as well, and for other pages that show the cover.
 
 Book: ${JSON.stringify(given)}
 Genres already in the journal: ${JSON.stringify(journal.genres)}
@@ -156,11 +158,12 @@ function toBase64(bytes) {
 /** Pictures that could be the cover, each with its address. */
 async function coverCandidates(fetchUrl, book, found, signal) {
   const author = (book.authors[0] || found.authors[0]) ?? '';
-  const [pages, library] = await Promise.all([
+  const titles = [book.title, found.originalTitle].filter(Boolean);
+  const [pages, ...library] = await Promise.all([
     Promise.all(found.pageUrls.map((url) => pageCover(fetchUrl, url, signal))),
-    openLibraryCovers(fetchUrl, book.title, author, signal),
+    ...titles.map((title) => openLibraryCovers(fetchUrl, title, author, signal)),
   ]);
-  const urls = [...new Set([...pages, ...library].filter(Boolean))].slice(0, MAX_CANDIDATES);
+  const urls = [...new Set([...pages, ...library.flat()].filter(Boolean))].slice(0, MAX_CANDIDATES);
   const images = await Promise.all(urls.map(async (url) => {
     const image = await download(fetchUrl, url, MAX_IMAGE_BYTES, signal);
     return image && IMAGE_EXT[image.type] ? { url, ...image } : null;
@@ -203,6 +206,21 @@ export async function saveCoverFrom({ db, fetchUrl, book, url, signal }) {
 
 // ---------- the whole lookup ----------
 
+/** Finds and stores the cover. Returns the columns to save; lookup_error says why there is no cover. */
+async function findCover({ db, claude, fetchUrl, book, found, signal }) {
+  let options = {};
+  try {
+    const candidates = await coverCandidates(fetchUrl, book, found, signal);
+    if (!candidates.length) return { lookup_error: 'None of the websites I tried shared a picture.' };
+    options = { cover_options: candidates.map((c) => c.url) };
+    const cover = await chooseCover(claude, book, found, candidates, signal);
+    if (!cover) return { ...options, lookup_error: 'I was not sure about the pictures I found. You can pick one under "Change cover".' };
+    return { ...options, cover_url: await storeCover(db, book, cover) };
+  } catch (err) {
+    return { ...options, lookup_error: signal.aborted ? TOO_LONG : err.message };
+  }
+}
+
 /**
  * Looks up one book and saves what it found. Returns the book's new lookup status.
  * `db` is the small database client from db.js, `claude` an Anthropic client, `fetchUrl` the fetch to use for websites.
@@ -224,21 +242,18 @@ export async function lookUpBook({ db, claude, fetchUrl, book, signal }) {
       return LOOKUP.NOT_FOUND;
     }
 
-    const candidates = await coverCandidates(fetchUrl, book, found, signal);
-    const patch = { cover_options: candidates.map((c) => c.url) };
-    if (!book.cover_url && candidates.length) {
-      const cover = await chooseCover(claude, book, found, candidates, signal);
-      if (cover) patch.cover_url = await storeCover(db, book, cover);
-    }
-
     // Read the book again: you may have typed something in while the search was running.
-    const [now] = await db.select('book_books', `select=*&id=eq.${book.id}`);
+    const query = `select=*&id=eq.${book.id}`;
+    const [now] = await db.select('book_books', query);
     if (!now) return LOOKUP.DONE; // deleted in the meantime
-    if (now.cover_url) delete patch.cover_url;
-    await save({ ...lookupPatch(now, found, series), ...patch, lookup_status: LOOKUP.DONE });
+    // The details are saved before the cover, so a problem with the cover can't lose them.
+    await save(lookupPatch(now, found, series));
+    const patch = now.cover_url ? {} : await findCover({ db, claude, fetchUrl, book: now, found, signal });
+    if (patch.cover_url && (await db.select('book_books', query))[0]?.cover_url) delete patch.cover_url;
+    await save({ ...patch, lookup_status: LOOKUP.DONE });
     return LOOKUP.DONE;
   } catch (err) {
-    await save({ lookup_status: LOOKUP.FAILED, lookup_error: signal.aborted ? 'The search took too long. Please try again.' : err.message });
+    await save({ lookup_status: LOOKUP.FAILED, lookup_error: signal.aborted ? TOO_LONG : err.message });
     return LOOKUP.FAILED;
   }
 }

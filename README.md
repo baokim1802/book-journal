@@ -78,7 +78,7 @@ A key can only add and move books. Delete it in Settings to turn it off.
 
 ## Filling in details
 
-- **Automatic:** every new book is looked up when you add it. **Settings → Look them all up** does the rest, two at a time, while the page is open.
+- **Automatic:** every new book is looked up when you add it. **More → Settings → Fill in all** does every book that is missing details, two at a time, while the page is open. You can stop and go on later. Books that end up without a cover can be searched again from the same place.
 - **From Claude Code:** open it in this folder and run `/enrich 10`. It looks up ten books and needs no API key. The first time, run `npm run missing` in a terminal to sign in.
 
 Both only fill in empty details. To use another cover, open the book → **Change cover**.

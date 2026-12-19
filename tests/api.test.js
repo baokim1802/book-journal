@@ -9,7 +9,7 @@ import { PEOPLE, PUBLISHABLE_KEY, SECRET_KEY, memoryStorage, startSupabase } fro
 
 const KEY = 'bk_test';
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
-let supa, me, other, work, details, coverNumber, asked;
+let supa, me, other, work, details, coverNumber, asked, brokenStorage;
 
 const claude = { beta: { messages: { create: async (req) => {
   asked.push(req);
@@ -24,6 +24,7 @@ const fetchUrl = async (url, options) => {
   if (url === 'https://shop.example.com/book') return new Response('<meta content="/cover.png?a=1&amp;b=2" property="og:image">');
   if (url === 'https://shop.example.com/cover.png?a=1&b=2' || url.startsWith('https://covers.openlibrary.org/')) return new Response(PNG, { headers: { 'content-type': 'image/png' } });
   if (url.startsWith('https://openlibrary.org/')) return Response.json({ docs: [{ cover_i: 7 }, {}] });
+  if (brokenStorage && url.includes('/storage/')) return Response.json({ message: 'storage is full' }, { status: 500 });
   if (url.startsWith('http://localhost')) return fetch(url, options);
   return new Response('', { status: 404 });
 };
@@ -119,7 +120,16 @@ test('a lookup that finds nothing, finds no cover, or breaks says so', async () 
   assert.equal((await me.invoke('book-api', { bookId: a.id })).status, LOOKUP.NOT_FOUND);
   const b = await add('No cover'); details = FOUND; coverNumber = null;
   assert.equal((await me.invoke('book-api', { bookId: b.id })).status, LOOKUP.DONE);
-  assert.equal((await book('No cover')).cover_url, null);
+  const bare = await book('No cover');
+  assert.deepEqual([bare.cover_url, bare.pages, bare.cover_options.length], [null, 400, 2]);
+  assert.match(bare.lookup_error, /not sure/);
+  coverNumber = 1; brokenStorage = true;
+  await me.invoke('book-api', { bookId: b.id });
+  assert.match((await book('No cover')).lookup_error, /storage is full/);
+  brokenStorage = false;
+  await me.invoke('book-api', { bookId: b.id });
+  const again = await book('No cover');
+  assert.ok(again.cover_url && again.lookup_error === null, 'a second search adds the cover');
   const c = await add('Breaks'); details = new Error('credit balance is too low');
   assert.equal((await me.invoke('book-api', { bookId: c.id })).status, LOOKUP.FAILED);
   assert.match((await book('Breaks')).lookup_error, /credit balance/);

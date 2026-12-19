@@ -1,6 +1,6 @@
 // The pages. Each one returns its HTML from the journal in memory; app.js handles the taps.
 import { bars, columns, languageColumns } from './charts.js';
-import { bookById, isLookingUp, missingDetails, reading, state } from './data.js';
+import { bookById, isLookingUp, missingCovers, missingDetails, reading, state } from './data.js';
 import { FORMAT, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, monthOf, pickOfTheDay, readsInYear, tally, today, yearOf, yearsOf } from './stats.js';
 import { MONTH_EMOJI, SHELVES, bookLink, chips, cover, empty, esc, grid, monthName, plain, rating, showDay } from './ui.js';
@@ -52,7 +52,9 @@ export function home() {
     return `<h1>Book Journal</h1>${empty('🍄', 'Your journal is empty.')}
       <p class="center"><a class="btn primary" href="#/settings">Import from Notion</a> <button class="btn" data-do="add">Add a book</button></p>`;
   }
+  const left = missingDetails().length;
   return `<h1>Book Journal</h1>
+    ${left > 1 ? `<p class="notice">✨ ${left} books have no cover or details yet. <a href="#/settings">Fill them all in at once</a></p>` : ''}
     <section><h2>👓 Reading now</h2>${now.length ? `<div class="now">${now.map((b) => `<article class="panel">
       ${bookLink(b, cover(b, 'small'))}<div>${bookLink(b, `<strong>${esc(b.title)}</strong>`)}<small>${esc(b.authors.join(', '))}</small>
       ${b.reads[0]?.started_on && !b.reads[0].finished_on ? `<small>Day ${daysBetween(b.reads[0].started_on, today())}</small>` : ''}
@@ -146,6 +148,7 @@ function lookupPanel(b) {
   if (b.lookup_status === LOOKUP.FAILED) return ask(`The lookup stopped: ${esc(b.lookup_error)}`, 'Try again');
   if (b.lookup_status === LOOKUP.PENDING) return ask('The lookup was cut off.', 'Try again');
   if (b.lookup_status === LOOKUP.NONE) return ask('✨ Find the cover, characters and other details.', 'Look up');
+  if (!b.cover_url) return ask(`The details are in, but there is no cover yet. ${esc(b.lookup_error)}`, 'Search again');
   return '';
 }
 
@@ -270,12 +273,14 @@ export const repeats = () => `<h1>🔄 Repeat reads</h1>${repeatBooks().length ?
 
 export function settings({ email, theme, bulk }) {
   const left = missingDetails().length;
+  const bare = missingCovers().length;
   const themes = [['', 'Same as the phone'], ['light', '☀️ Light'], ['dark', '🌙 Dark']];
   return `<h1>⚙️ Settings</h1>
     <section class="panel"><h2>📥 Import from Notion</h2><p>In Notion, open Reading Journal → ••• → Export → Markdown & CSV, with subpages. Then choose the zip file. You see what will be added before anything is saved, and importing again only adds what is new.</p>
       <label class="btn primary">Choose the zip file<input type="file" accept=".zip,application/zip" hidden data-do-change="import"></label><div id="import"></div></section>
-    <section class="panel"><h2>✨ Fill in missing details</h2><p>${left ? `${plural(left, 'book')} ${left === 1 ? 'has' : 'have'} not been looked up yet. The lookup finds covers, authors, characters and more. It never changes what you typed.` : 'Every book has been looked up.'}</p>
-      <div id="bulk">${bulk ?? (left ? '<button class="btn primary" data-do="bulk">Look them all up</button>' : '')}</div></section>
+    <section class="panel"><h2>✨ Fill in missing details</h2><p>${left ? `${plural(left, 'book')} ${left === 1 ? 'has' : 'have'} not been looked up yet. The lookup finds covers, authors, characters and more. It never changes what you typed.` : 'Every book has been looked up.'} ${bulk ? '' : 'Keep the page open while it works. You can stop and go on later.'}</p>
+      <div id="bulk">${bulk ?? (left ? `<button class="btn primary" data-do="bulk">Fill in all ${left}</button>` : '')}
+      ${!bulk && bare ? `<p>${plural(bare, 'book')} ${bare === 1 ? 'was' : 'were'} looked up but ${bare === 1 ? 'has' : 'have'} no cover.</p><button class="btn" data-do="bulk-covers">Search again for ${bare === 1 ? 'it' : 'them'}</button>` : ''}</div></section>
     <section class="panel"><h2>📱 iPhone Shortcuts</h2><p>A key lets a Shortcut add books for you.</p><div id="keys"></div><button class="btn primary" data-do="new-key">New key</button></section>
     <section class="panel"><h2>🎨 Look</h2><select data-do-change="theme" aria-label="Look">${themes.map(([v, l]) => `<option value="${v}" ${v === theme ? 'selected' : ''}>${l}</option>`).join('')}</select></section>
     <section class="panel"><h2>💾 Backup</h2><p>Saves everything except pictures in one file.</p><button class="btn" data-do="backup">Download a backup</button></section>

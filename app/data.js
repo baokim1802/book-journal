@@ -65,6 +65,7 @@ export const isLookingUp = (book) => searching.has(book.id)
   || (book.lookup_status === LOOKUP.PENDING && Date.now() - Date.parse(book.lookup_at) < STALE_LOOKUP_MS);
 /** Books to look up together. Ones that were not found are left out: try those one by one, with a better title. */
 export const missingDetails = () => state.books.filter((b) => ![LOOKUP.DONE, LOOKUP.NOT_FOUND].includes(b.lookup_status) && !isLookingUp(b));
+export const missingCovers = () => state.books.filter((b) => b.lookup_status === LOOKUP.DONE && !b.cover_url && !isLookingUp(b));
 export const reading = () => state.books.filter((b) => b.status === STATUS.READING);
 
 // ---------- changes ----------
