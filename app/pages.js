@@ -3,7 +3,7 @@
 import { bars, bookPiles, columns, languageColumns } from './charts.js';
 import { bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
-import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
+import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
 import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
 
 const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
@@ -319,7 +319,7 @@ export function stats(params) {
   const timed = reads.filter(({ read }) => read.started_on).map(({ read }) => daysBetween(read.started_on, read.finished_on));
   const withPages = reads.filter(({ book: b }) => b.pages);
   const mean = meanRating(rated);
-  const days = average(timed);
+  const days = median(timed);
   const ratings = tally(rated.map((b) => Math.floor(b.rating)));
   const goal = state.goals.find((g) => g.year === year);
   const perYear = years.slice(0, YEARS_ON_CHART).toReversed().map((y, i, shown) => {
@@ -329,7 +329,7 @@ export function stats(params) {
   const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), flower: flowerPicture(MONTH_FLOWERS[m - 1]), toCome: year === yearOf(today()) && m > monthOf(today()), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
   const pages = withPages.reduce((n, { book: b }) => n + b.pages, 0);
   const views = {
-    [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${languageCounts(reads)}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
+    [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${languageCounts(reads)}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days for a typical book')}
         ${pages ? tile(pages.toLocaleString('en-US'), `pages, from the ${withPages.length} with a page count`) : ''}</div>
       ${year ? bookPiles(`Finished each month of ${year}`, byMonth) : languageColumns('Finished each year', perYear)}`,
     [STATS_VIEW.BEST]: () => (rated.length ? `<figure class="chart"><figcaption>Your top ${Math.min(TOP, rated.length)}</figcaption><ol class="best">${rated.toSorted(SORTERS[SORT.RATING]).slice(0, TOP).map((b, i) => `<li>${bookLink(b, `${volume(b)}<b class="n">${i + 1}</b><span><strong>${esc(b.title)}</strong><small>★ ${b.rating}</small></span>`)}</li>`).join('')}</ol></figure>

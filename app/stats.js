@@ -32,6 +32,13 @@ export function tally(names) {
 
 export const average = (numbers) => (numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null);
 
+/** The middle number when they are sorted, so a few very large ones do not change it much. Null for an empty list. */
+export function median(numbers) {
+  const sorted = numbers.toSorted((a, b) => a - b);
+  const half = Math.floor(sorted.length / 2);
+  return average(sorted.length % 2 ? [sorted[half]] : sorted.slice(half - 1, half + 1));
+}
+
 /** The newest finish date of a book, or '' when it was never finished. */
 export const lastFinished = (book) => book.reads.find((r) => r.finished_on)?.finished_on ?? '';
 /** How many times a book was finished, counting a read from before this journal. */

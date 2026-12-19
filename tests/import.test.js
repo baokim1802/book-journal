@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { readNotionExport } from '../app/notion-import.js';
-import { calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, pickOfTheDay, sameStories, tally, timesRead, yearOf } from '../app/stats.js';
+import { calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, pickOfTheDay, sameStories, tally, timesRead, yearOf } from '../app/stats.js';
 import { createClient } from '../app/supa.js';
 import { readZip } from '../app/zip.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
@@ -89,4 +89,11 @@ test('imports your real export, once', { skip: !zip && 'no export in notion_expo
   console.log(supa.sql(`select extract(year from finished_on), count(*), count(*) filter (where b.language = 'English') from book_reads r join book_books b on b.id = r.book_id where finished_on is not null group by 1 order by 1`));
   const again = await readNotionExport(files, known);
   assert.deepEqual(Object.values(again.data).map((v) => v.length), [0, 0, 0, 0, 0]);
+});
+
+test('the days of a typical book are the middle number', () => {
+  assert.equal(median([]), null);
+  assert.equal(median([4]), 4);
+  assert.equal(median([547, 7, 2]), 7);
+  assert.equal(median([10, 2, 4, 100]), 7);
 });
