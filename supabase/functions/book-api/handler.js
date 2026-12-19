@@ -1,13 +1,14 @@
 // The API. Two kinds of callers:
-//   an iPhone Shortcut, with its key in the x-book-key header: adds a book or moves it to another shelf
+//   an iPhone Shortcut, with its key in the x-book-key header: adds a book, moves it to another shelf, or lists the books you are reading
 //   the website, with the signed-in person's token: looks up a book's details, or saves a cover from a link
-import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from '../_shared/rules.js';
+import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex, titleCase } from '../_shared/rules.js';
 import { lookUpBook, saveCoverFrom } from './lookup.js';
 
 const HTTP = { OK: 200, BAD_REQUEST: 400, UNAUTHORIZED: 401, NOT_FOUND: 404, NOT_ALLOWED: 405, ERROR: 500, NOT_SET_UP: 503 };
 const CHECK_VIOLATION = '23514'; // Postgres: a value breaks one of the table's rules
 const LOOKUP_DEADLINE_MS = 135_000; // the free plan stops a function after 150 seconds
 const MAX_TITLE = 300;
+const MAX_LISTED = 3; // books to choose from in the Finish Book shortcut
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -22,6 +23,9 @@ const STATUS_WORDS = {
   [STATUS.FINISHED]: ['finished', 'done', 'read'],
   [STATUS.STOPPED]: ['stopped'],
 };
+
+/** Which book to finish when several have the same title. */
+const FINISH_FIRST = [STATUS.READING, STATUS.TBR, STATUS.STOPPED, STATUS.FINISHED];
 
 class BadRequest extends Error {}
 
@@ -72,10 +76,33 @@ export function createHandler({ db, claude, fetchUrl, runInBackground }) {
     return work;
   }
 
+  /** Titles of the books you are reading, the one you started last first. */
+  async function listReading(user) {
+    const books = await db.select('book_books', `select=title,book_reads(started_on)&user_id=eq.${user}&status=eq.${STATUS.READING}&book_reads.finished_on=is.null&order=created_at.desc`);
+    const startOf = (book) => book.book_reads[0]?.started_on ?? '';
+    const titles = books.sort((a, b) => startOf(b).localeCompare(startOf(a))).slice(0, MAX_LISTED).map((b) => b.title);
+    return reply(HTTP.OK, { books: titles, message: titles.length ? 'Which book did you finish?' : 'You are not reading any book right now.' });
+  }
+
+  /** The book in the journal with this title, or undefined. When there are several, the one you are reading comes first. */
+  async function findBook({ p_user, p_title, p_authors, p_language }) {
+    const books = await db.select('book_books', `select=title,authors,language,status&user_id=eq.${p_user}&order=created_at`);
+    const matches = books.filter((b) => sameText(b.title, p_title)
+      && (!p_authors.length || !b.authors.length || b.authors.some((x) => p_authors.some((y) => sameText(x, y))))
+      && (!p_language || !b.language || b.language === p_language));
+    return FINISH_FIRST.map((status) => matches.find((b) => b.status === status)).find(Boolean);
+  }
+
   async function addFromShortcut(key, body) {
     const hash = await sha256Hex(key);
     const [owner] = await db.select('book_api_keys', `select=id,user_id,timezone&key_hash=eq.${hash}`);
     if (!owner) return reply(HTTP.UNAUTHORIZED, { message: 'This key does not work any more. Make a new one in Book Journal → Settings.' });
+
+    const list = textOf(body.list);
+    if (list) {
+      if (statusOf(list) !== STATUS.READING) throw new BadRequest('Only the list "reading" is available.');
+      return await listReading(owner.user_id);
+    }
 
     const title = textOf(body.title);
     if (!title) throw new BadRequest('Send a title.');
@@ -83,7 +110,7 @@ export function createHandler({ db, claude, fetchUrl, runInBackground }) {
     const status = statusOf(textOf(body.status));
     const args = {
       p_user: owner.user_id,
-      p_title: title,
+      p_title: titleCase(title),
       p_authors: textOf(body.author).split(',').map((a) => a.trim()).filter(Boolean),
       p_status: status,
       p_day: dayOf(textOf(body.date), owner.timezone),
@@ -91,6 +118,12 @@ export function createHandler({ db, claude, fetchUrl, runInBackground }) {
       p_format: formatOf(textOf(body.format)),
       p_rating: ratingOf(textOf(body.rating)),
     };
+    if (status === STATUS.FINISHED) {
+      // Finishing never adds a book, so a misspelled title can't make a second one.
+      const book = await findBook(args);
+      if (!book) return reply(HTTP.NOT_FOUND, { message: `"${title}" is not in your journal, so nothing was changed.` });
+      Object.assign(args, { p_title: book.title, p_authors: book.authors, p_language: book.language });
+    }
     const added = await db.rpc('book_add', args);
     await db.update('book_api_keys', `id=eq.${owner.id}`, { last_used_at: new Date().toISOString() });
 

@@ -254,7 +254,7 @@ function editSheet(b) {
 function readSheet(book, read) {
   openSheet('Dates', form('read', book.id, `<input type="hidden" name="read" value="${read?.id ?? ''}">
     ${field('Started', 'started', { type: 'date', value: read?.started_on, attrs: `max="${today()}"` })}
-    ${field('Finished', 'finished', { type: 'date', value: read?.finished_on, attrs: `max="${today()}"`, hint: 'Empty while you are still reading.' })}
+    ${field('Finished', 'finished', { type: 'date', value: read?.finished_on, attrs: `max="${today()}"`, hint: 'Clear it if you are still reading.' })}
     ${buttons(deleteButton(TABLE.READS, read?.id, 'these dates'))}`));
 }
 
@@ -344,9 +344,17 @@ const FORMS = {
     });
   },
   async read(f, id) {
-    if (!f.started && !f.finished) throw new Error('Fill in at least one date.');
+    const { reads } = bookById(id);
+    const before = reads.find((r) => r.id === f.read);
+    if (!f.started && !f.finished) throw new Error(before?.finished_on ? 'Fill in the day you started. A book you are still reading needs it.' : 'Fill in at least one date.');
     if (f.started && f.finished && f.finished < f.started) throw new Error('The finish date is before the start date.');
-    if (!f.finished && bookById(id).reads.some((r) => !r.finished_on && r.id !== f.read)) throw new Error('You are already reading this book. Finish that read first.');
+    const open = !f.finished && reads.find((r) => !r.finished_on && r.id !== f.read);
+    if (open) {
+      if (!before) throw new Error('You are already reading this book. Finish that read first.');
+      // Only one read can be open, so the other one has to go.
+      if (!await ask(`This book has other open dates too, since ${showDay(open.started_on)}. Delete those and go on with these?`, 'Delete those')) return true;
+      await data.removeRow(TABLE.READS, open.id);
+    }
     await data.saveRead(id, orNull(f.read), orNull(f.started), orNull(f.finished));
   },
   quote: (f, id) => data.saveRow(TABLE.QUOTES, id, { quote: f.quote.trim(), book_id: orNull(f.book_id), character_name: orNull(f.character_name), chapter: orNull(f.chapter), page: orNull(f.page) }),
@@ -498,7 +506,9 @@ function showKey(secret) {
   const copy = (label, value) => `<div class="field"><label>${label}</label><div class="row"><code>${esc(value)}</code><button class="btn" data-do="copy" data-text="${esc(value)}">Copy</button></div></div>`;
   openSheet('Your new key', `<p>Copy it now: it is shown only this once.</p>${copy('Key', secret)}${copy('Header name', KEY_HEADER)}${copy('Address (URL)', data.functionUrl(config.url))}
     <h3>The Shortcut</h3><ol><li>Add <b>Ask for Input</b>: "Which book?"</li><li>Add <b>Get Contents of URL</b> and paste the address.</li><li>Method: <b>POST</b>. Under Headers add the header name above, with the key as its value.</li>
-    <li>Request Body: <b>JSON</b>. Add the text fields <b>title</b> = Provided Input and <b>status</b> = reading (or: to read, finished).</li><li>Add <b>Get Dictionary Value</b> for <b>message</b>, then <b>Show Notification</b>.</li></ol>
+    <li>Request Body: <b>JSON</b>. Add the text fields <b>title</b> = Provided Input and <b>status</b> = reading (or: to read).</li><li>Add <b>Get Dictionary Value</b> for <b>message</b>, then <b>Show Notification</b>.</li></ol>
+    <h3>Finish a book</h3><ol><li>Add <b>Get Contents of URL</b> as above, with one JSON text field: <b>list</b> = reading.</li><li>Add <b>Get Dictionary Value</b> for <b>books</b>, then <b>Choose from List</b>.</li>
+    <li>Add <b>Get Contents of URL</b> again, with <b>title</b> = Chosen Item and <b>status</b> = finished.</li><li>Add <b>Get Dictionary Value</b> for <b>message</b>, then <b>Show Notification</b>.</li></ol>
     <p>You can also send author, language, format, rating and date (2026-12-18).</p>`);
 }
 
@@ -595,7 +605,12 @@ const CHANGES = {
     name.disabled = !isNew; // a field that is switched off is not asked for and not saved
     if (isNew) name.focus();
   },
-  shelf(el) {
+  async shelf(el) {
+    if (el.value === STATUS.READING) {
+      return saving(async () => {
+        if (await data.backToReading(theBook(el))) toast(`Moved to ${STATUS_LABEL[STATUS.READING]}. The finish day is removed.`);
+      });
+    }
     if (el.value !== STATUS.FINISHED) return saving(() => data.setStatus(el.dataset.id, el.value));
     el.value = theBook(el).status; // the shelf changes when you save the date
     return finishSheet(theBook(el));

@@ -5,6 +5,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 
 - **Home:** the books you have open (they turn slowly by themselves, or use <<, <, > and >>), a quote of the day, your latest finished books on a shelf, and the year in numbers: how many, in which language, and each month
 - **Library:** every book with its cover, author, rating, dates and characters, with search (accents don't matter) and filters by shelf, language, year, format and genre; Favorites shows every book you rated 9 or more, best first
+- **Dates:** moving a book back to Reading on its page removes the finish day and goes on with the same dates. Reading it a second time is **Add dates**, or a Shortcut, which keeps the first time
 - **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, and authors
 - **Quotes:** one at a time, turning by itself, or several together with **All quotes**, each with a link to its book
 - **Stats and calendar:** ratings, genres, authors, a yearly goal, and which days you were reading
@@ -75,8 +76,13 @@ curl -X POST https://<project id>.supabase.co/functions/v1/book-api \
 | `rating` | 0 to 10 |
 | `language`, `format` | format is `Audiobook`, `Digital` or `Physical` |
 
-A book that is already in the journal is moved to the new shelf, not added twice. The answer has a `message` to show as a notification.
-A key can only add and move books. Delete it in Settings to turn it off.
+A book that is already in the journal is moved to the new shelf, not added twice. A new title gets its capitals by itself, here and on the website: "animal farm" becomes "Animal Farm". To write it another way, edit the book.
+`finished` only works for a book that is already in the journal: it never adds one. The answer has a `message` to show as a notification.
+
+To choose from a list in a Shortcut, send `{"list": "reading"}` first. The answer has `books`: the titles of the three books you started last, out of
+the ones you are reading. Send the chosen title with the status `finished`.
+
+A key can only add, move and list books. Delete it in Settings to turn it off.
 
 ## Filling in details
 

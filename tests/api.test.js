@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import { createClient } from '../app/supa.js';
-import { KEY_HEADER, LOOKUP, STATUS, lookupPatch, sha256Hex } from '../supabase/functions/_shared/rules.js';
+import { KEY_HEADER, LOOKUP, STATUS, lookupPatch, sha256Hex, titleCase } from '../supabase/functions/_shared/rules.js';
 import { createDb } from '../supabase/functions/book-api/db.js';
 import { createHandler } from '../supabase/functions/book-api/handler.js';
 import { isPublicUrl, sharedImage } from '../supabase/functions/book-api/lookup.js';
@@ -65,6 +65,46 @@ test('a shortcut adds a book, then moves it along the shelves', async () => {
   assert.deepEqual(b.book_reads.map((r) => [r.started_on, r.finished_on]), [['2026-12-01', '2026-12-10']]);
   await shortcut({ title: 'Little Women', status: 'reading', date: '2026-12-15' });
   assert.equal((await book('Little Women')).book_reads.length, 2, 'reading it again keeps the first read');
+});
+
+test('a new title gets its capitals; a book already there keeps its own', async () => {
+  assert.equal((await shortcut({ title: 'Animal farm' })).title, 'Animal Farm');
+  await me.rpc('book_add', { p_user: me.user.id, p_title: 'Atomic habits', p_authors: [], p_status: STATUS.TBR, p_day: '2026-12-18' });
+  const again = await shortcut({ title: 'atomic Habits', status: 'reading' });
+  assert.deepEqual([again.title, again.result], ['Atomic habits', 'moved']);
+  for (const [typed, expected] of [
+    ['the lord of the rings', 'The Lord of the Rings'],
+    ["can't hurt me", "Can't Hurt Me"],
+    ['sometimes i lie', 'Sometimes I Lie'],
+    ['sapiens: a brief history of humankind', 'Sapiens: A Brief History of Humankind'],
+    ['the world we live in', 'The World We Live In'],
+    ['trường an mười hai canh giờ', 'Trường An Mười Hai Canh Giờ'],
+    ['đại phụng đả canh nhân', 'Đại Phụng Đả Canh Nhân'],
+    ['đại phụng'.normalize('NFD'), 'Đại Phụng'.normalize('NFD')],
+    ['iPhone and the 1st DNA', 'iPhone and the 1st DNA'],
+    ["'salem's lot", "'Salem's Lot"],
+    ['1984', '1984'],
+    ['', ''],
+  ]) assert.equal(titleCase(typed), expected);
+});
+
+test('Finish Book lists the last three books you started, and never adds one', async () => {
+  for (const [title, date] of [['Read A', '2027-01-01'], ['Read B', '2027-01-04'], ['Read C', '2027-01-02'], ['Read D', '2027-01-03']]) await shortcut({ title, status: 'reading', date });
+  await other.rpc('book_add', { p_user: other.user.id, p_title: 'Not Mine', p_authors: [], p_status: STATUS.READING, p_day: '2027-02-01' });
+  assert.deepEqual((await shortcut({ list: 'reading' })).books, ['Read B', 'Read D', 'Read C']);
+  assert.equal((await shortcut({ title: 'Read B', status: 'finished', date: '2027-01-09', rating: '9' })).result, 'moved');
+  assert.deepEqual((await shortcut({ list: 'reading' })).books, ['Read D', 'Read C', 'Read A']);
+  assert.equal((await shortcut({ title: 'Read B', status: 'finished', date: '2027-01-09' })).result, 'unchanged');
+  for (const title of ['Raed D', 'Not Mine']) {
+    const r = await shortcut({ title, status: 'finished' });
+    assert.equal(r.status, 404);
+    assert.match(r.message, /not in your journal/);
+    assert.equal(await book(title), undefined);
+  }
+  assert.equal((await shortcut({ title: 'Read D', author: 'Someone', status: 'finished', date: '2027-01-09' })).result, 'moved', 'a book without an author still matches');
+  assert.equal((await shortcut({ list: 'finished' })).status, 400);
+  assert.equal((await shortcut({ list: 'reading' }, 'bk_wrong')).status, 401);
+  await other.remove('book_books', `user_id=eq.${other.user.id}`);
 });
 
 test('a shortcut uses the day in its own time zone', async () => {

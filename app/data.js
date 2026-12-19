@@ -1,5 +1,5 @@
 // Your journal in memory, and every change to it. A copy stays on this device so the app opens offline.
-import { API_FUNCTION, IMAGE_BUCKET, MAX_IMAGE_BYTES, LOOKUP, STATUS } from './rules.js';
+import { API_FUNCTION, IMAGE_BUCKET, MAX_IMAGE_BYTES, LOOKUP, STATUS, titleCase } from './rules.js';
 import { today } from './stats.js';
 
 const COPY = 'book:data';
@@ -78,10 +78,19 @@ export async function signOut() {
 }
 
 export const addBook = ({ title, authors, status, day, language, format }) =>
-  db.rpc('book_add', { p_user: db.user.id, p_title: title, p_authors: authors, p_status: status, p_day: day, p_language: language, p_format: format });
+  db.rpc('book_add', { p_user: db.user.id, p_title: titleCase(title), p_authors: authors, p_status: status, p_day: day, p_language: language, p_format: format });
 
 export const setStatus = (id, status, day = today()) => db.rpc('book_set_status', { p_book: id, p_status: status, p_day: day });
 export const saveRead = (book, read, started, finished) => db.rpc('book_save_read', { p_read: read, p_book: book, p_started: started, p_finished: finished });
+
+/** Puts a book back on the Reading shelf. Its last read goes on: the start day stays and the finish day is removed. Returns true when there was one. */
+export async function backToReading(book) {
+  const [last] = book.reads; // an open read comes first
+  const wasFinished = Boolean(last?.finished_on);
+  if (wasFinished) await saveRead(book.id, last.id, last.started_on ?? today(), null);
+  await setStatus(book.id, STATUS.READING);
+  return wasFinished;
+}
 
 /** Adds a row, or changes the one with this id. */
 export const saveRow = (table, id, values) => (id ? db.update(table, `id=eq.${id}`, values) : db.insert(table, values));

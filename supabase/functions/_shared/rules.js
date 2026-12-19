@@ -40,6 +40,24 @@ export const isBlank = (v) => v === null || v === undefined || (typeof v === 'st
 export const sameText = (a, b) => fold(a) === fold(b);
 const fold = (s) => String(s ?? '').normalize('NFC').trim().toLowerCase();
 
+/** Short English words that stay small in the middle of a title. */
+const SMALL_WORDS = new Set(['a', 'an', 'the', 'and', 'but', 'or', 'nor', 'of', 'in', 'on', 'at', 'to', 'for', 'by', 'from', 'with', 'as']);
+
+/**
+ * Capitalizes a title: "animal farm" becomes "Animal Farm". Only words in small letters change, so "iPhone" stays.
+ * A title with accents, such as a Vietnamese one, gets a capital on every word: "an" in "Trường An" is not the English "an".
+ */
+export function titleCase(title) {
+  const accented = /[^\p{ASCII}\P{L}]|\p{M}/u.test(title);
+  return title.replace(/[\p{L}\p{M}\p{N}'’]+/gu, (word, at) => {
+    if (word !== word.toLowerCase()) return word;
+    const starts = /(^|[:.?!(–—]|\s-\s)[\s"“‘]*$/u.test(title.slice(0, at));
+    const ends = !/[\p{L}\p{N}]/u.test(title.slice(at + word.length));
+    if (SMALL_WORDS.has(word) && !accented && !starts && !ends) return word;
+    return word.replace(/\p{L}/u, (letter, i) => (/\p{N}/u.test(word.slice(0, i)) ? letter : letter.toUpperCase()));
+  });
+}
+
 /** The columns to change after a lookup. Only empty ones: what you typed yourself is never replaced. */
 export function lookupPatch(book, found, seriesList) {
   const patch = {};
