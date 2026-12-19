@@ -4,7 +4,7 @@ import { bars, columns, languageColumns } from './charts.js';
 import { bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
-import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, plain, plural, shadeOf, showDay, volume } from './ui.js';
+import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
 
 const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
 const TOP = 5;
@@ -150,7 +150,7 @@ const characterCell = (c) => {
   const { book } = c;
   const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
   return `<article class="person" data-do="flip"><div class="flip">
-    <div class="face"><div class="print ${shadeOf(book?.title ?? c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div></div>
+    <div class="face"><div class="print ${shadeOf(book?.title ?? c.name)}">${c.image_url ? `${picture(c.image_url)}` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div></div>
     <div class="face behind">${book ? bookLink(book, cover(book)) : ''}<div><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
       <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></div></article>`;
 };
@@ -264,7 +264,7 @@ export function book(id) {
   const twins = b.work_id ? state.books.filter((x) => x.work_id === b.work_id && x.id !== b.id) : [];
   const people = state.characters.filter((c) => c.book_id === b.id);
   return `<article class="book">
-    <div class="side">${back}${cover(b)}<button class="btn" data-do="cover" data-id="${b.id}">Change cover</button></div>
+    ${back}<div class="side">${volume(b)}<button class="btn" data-do="cover" data-id="${b.id}">Change cover</button></div>
     <div><h1>${esc(b.title)}</h1><p class="by">${b.authors.map((name) => `<a href="${esc(link('library', { author: name }))}">${esc(name)}</a>`).join(', ')}</p>
       <div class="row"><select data-do-change="shelf" data-id="${b.id}" aria-label="Shelf">${SHELVES.map(([v, l]) => `<option value="${v}" ${v === b.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${b.status === STATUS.READING ? `<button class="btn primary" data-do="finish" data-id="${b.id}">Mark as finished</button>` : ''}
@@ -280,7 +280,7 @@ export function book(id) {
       ${twins.length ? `<section><h2>Also read as</h2><div class="few">${twins.map((x) => card(x, x.language ?? '')).join('')}</div></section>` : ''}
       ${people.length ? `<section><h2>Favorite characters</h2><div class="few people">${people.map(characterCell).join('')}</div></section>` : ''}
       <section><h2>Quotes</h2>${b.quotes.map((q) => `<blockquote><p>${esc(q.quote)}</p><footer><small>${line(q.character_name, q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small>${editQuote(q)}</footer></blockquote>`).join('')}<button class="link" data-do="edit-quote" data-book="${b.id}">Add a quote</button></section>
-      <section><h2>Photos</h2><div class="photos">${b.photos.map((url) => `<figure><a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="" loading="lazy"></a><button class="icon" data-do="remove-photo" data-id="${b.id}" data-url="${esc(url)}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>
+      <section><h2>Photos</h2><div class="photos">${b.photos.map((url) => `<figure><a href="${esc(url)}" target="_blank" rel="noopener">${picture(url)}</a><button class="icon" data-do="remove-photo" data-id="${b.id}" data-url="${esc(url)}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>
         <label class="link">Add a photo<input type="file" accept="image/*" hidden data-do-change="photo" data-id="${b.id}"></label></section>
     </div></article>`;
 }

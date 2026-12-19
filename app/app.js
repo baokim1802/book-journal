@@ -7,7 +7,7 @@ import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
 import { pickOfTheDay, tally, today } from './stats.js';
 import { createClient } from './supa.js';
-import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, plural, select, showDay, splitList, suggestions, toast } from './ui.js';
+import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, picture, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
 import { readZip } from './zip.js';
 
 const { TABLE, state, bookById } = data;
@@ -159,7 +159,7 @@ function setParam(name, value) {
 }
 
 /** Redrawing while you type would take the text away. */
-const canRedraw = () => !$sheet.open && !document.hidden && !document.activeElement.matches('input, textarea, select');
+const canRedraw = () => !$sheet.open && !document.hidden && !document.activeElement.matches('input, textarea, select, option');
 
 let pollTimer;
 /** While a lookup is running, checks now and then whether it is done. */
@@ -268,7 +268,7 @@ function seriesSheet(s) {
 
 function characterSheet(c) {
   openSheet(c ? c.name : 'Add a character', form('character', c?.id, `
-    ${c?.image_url ? `<img class="portrait" src="${esc(c.image_url)}" alt="">` : ''}
+    ${c?.image_url ? `<span class="portrait">${picture(c.image_url)}</span>` : ''}
     ${field('Name', 'name', { value: c?.name, required: true })}
     ${select('Book', 'book_id', bookOptions('–'), c?.book_id)}
     ${field('Picture', 'picture', { type: 'file', attrs: 'accept="image/*"' })}
@@ -278,7 +278,7 @@ function characterSheet(c) {
 
 function coverSheet(b) {
   openSheet('Cover', `
-    ${b.cover_options.length ? `<h3>Found by the lookup</h3><div class="options">${b.cover_options.map((url) => `<button data-do="use-cover" data-id="${b.id}" data-url="${esc(url)}"><img src="${esc(url)}" alt="Use this cover" referrerpolicy="no-referrer"></button>`).join('')}</div>` : ''}
+    ${b.cover_options.length ? `<h3>Found by the lookup</h3><div class="options">${b.cover_options.map((url) => `<button data-do="use-cover" data-id="${b.id}" data-url="${esc(url)}" aria-label="Use this cover">${picture(url)}</button>`).join('')}</div>` : ''}
     <label class="btn">Upload a picture<input type="file" accept="image/*" hidden data-do-change="cover-file" data-id="${b.id}"></label>
     ${form('cover', b.id, `${field('Link to a picture', 'url', { type: 'url', required: true, attrs: 'placeholder="https://…"' })}${buttons(b.cover_url ? `<button type="button" class="btn danger" data-do="remove-cover" data-id="${b.id}">Remove the cover</button>` : '')}`)}`);
 }
@@ -610,6 +610,7 @@ async function press(el) {
 }
 
 function listen() {
+  watchPictures();
   document.addEventListener('click', (e) => {
     const el = e.target.closest('[data-do]');
     if (el) press(el);
@@ -619,7 +620,7 @@ function listen() {
   const turn = (box, way) => box.querySelector(`[data-way="${way}"]:enabled`)?.click();
   document.addEventListener('keydown', (e) => {
     const way = { ArrowLeft: 'back', ArrowRight: 'next' }[e.key];
-    if (way && !$sheet.open && !e.target.matches('input, textarea, select')) turn($main, way);
+    if (way && !$sheet.open && !e.target.matches('input, textarea, select, option')) turn($main, way);
   });
   let touch = null;
   document.addEventListener('touchstart', (e) => { touch = { box: e.target.closest('[data-swipe]'), x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
