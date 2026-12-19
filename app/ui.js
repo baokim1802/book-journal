@@ -63,7 +63,7 @@ function whenRead(book) {
 /** A book with its details next to the cover. `note` is an extra first line; `when` replaces the reading date. */
 export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${cover(book)}<span class="info">
   ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}</strong><small>${esc(book.authors.join(', '))}</small>
-  <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}${book.favorite ? '<b title="Favorite">♥</b>' : ''}<span>${esc(when)}</span></small>
+  <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}<span>${esc(when)}</span></small>
   <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, 'card');
 
 const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6', FIRST: 'M8 2 2 8l6 6M14 2 8 8l6 6', LAST: 'm2 2 6 6-6 6m6-12 6 6-6 6' };

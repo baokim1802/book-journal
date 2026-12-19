@@ -198,8 +198,7 @@ function finishSheet(book) {
   openSheet('Finished!', form('finish', book.id, `
     <div class="halves"><div><div class="which">${cover(book)}<h3>${esc(book.title)}</h3></div>
     ${field('Finished on', 'day', { type: 'date', value: today(), required: true, attrs: `max="${today()}" ${book.reads[0]?.started_on && !book.reads[0].finished_on ? `min="${book.reads[0].started_on}"` : ''}` })}
-    ${ratingField(book.rating)}
-    <label class="check"><input type="checkbox" name="favorite" ${book.favorite ? 'checked' : ''}> One of my favorite books</label></div><div>
+    ${ratingField(book.rating)}</div><div>
     ${book.main_characters.length ? `<fieldset class="field"><legend>Favorite characters</legend><div class="row">${book.main_characters.map((name, i) => `<label class="chip"><input type="checkbox" name="${PICKED}${i}" value="${esc(name)}">${esc(name)}</label>`).join('')}</div></fieldset>` : ''}
     ${field(book.main_characters.length ? 'Someone else' : 'Favorite character', 'character', { attrs: 'autocomplete="off"' })}
     ${field('A quote to remember', 'quote', { type: 'textarea', attrs: 'class="low"' })}
@@ -287,7 +286,7 @@ const FORMS = {
   },
   async finish(f, id) {
     await data.setStatus(id, STATUS.FINISHED, f.day);
-    await data.saveRow(TABLE.BOOKS, id, { rating: ratingOrNull(f.rating), favorite: f.favorite === 'on' });
+    await data.saveRow(TABLE.BOOKS, id, { rating: ratingOrNull(f.rating) });
     await data.refresh(); // when you save again after an error, some characters may be there already
     const already = state.characters.filter((c) => c.book_id === id).map((c) => c.name);
     const picked = [...Object.keys(f).filter((k) => k.startsWith(PICKED)).map((k) => f[k]), ...splitList(f.character)];
@@ -498,7 +497,6 @@ const ACTIONS = {
       <div class="row"><button class="btn primary" data-do="start-pick" data-id="${b.id}">Start reading</button><button class="btn" data-do="shuffle">Another</button></div></div>`);
   },
   async 'start-pick'(el) { await saving(() => data.setStatus(el.dataset.id, STATUS.READING)); closeSheet(); },
-  heart: (el) => saving(() => data.saveRow(TABLE.BOOKS, el.dataset.id, { favorite: !theBook(el).favorite })),
   'look-up'(el) { startLookup(el.dataset.id); draw(); },
   async 'use-cover'(el) { await saving(() => changeCover(el.dataset.id, () => data.coverFromLink(el.dataset.id, el.dataset.url))); closeSheet(); },
   async 'remove-cover'(el) { await saving(() => changeCover(el.dataset.id, () => data.saveRow(TABLE.BOOKS, el.dataset.id, { cover_url: null }))); closeSheet(); },

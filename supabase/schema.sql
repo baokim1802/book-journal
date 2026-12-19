@@ -2,6 +2,7 @@
 --
 -- Paste this whole file into Supabase → SQL Editor → New query → Run.
 -- It is safe to run again: tables are only created if missing; functions and policies are replaced.
+-- The only thing it removes is the old favorite mark on books, which is no longer used.
 -- Every name starts with book_, so it can also share a project with other apps.
 --
 -- Every table has a user_id, and Row Level Security (RLS) lets each signed-in person see and
@@ -33,7 +34,6 @@ create table if not exists public.book_books (
   language          text,
   format            text check (format in ('Audiobook', 'Digital', 'Physical')),
   rating            numeric(4,2) check (rating between 0 and 10),
-  favorite          boolean not null default false,
   genres            text[] not null default '{}',
   main_characters   text[] not null default '{}',
   pages             int check (pages > 0),
@@ -56,6 +56,7 @@ create table if not exists public.book_books (
   unique (user_id, notion_id)
 );
 create index if not exists book_books_series on public.book_books (series_id);
+alter table public.book_books drop column if exists favorite; -- favorites are the books rated 9 or more
 
 -- One row each time you read a book, so a second read keeps the first one's dates.
 create table if not exists public.book_reads (

@@ -6,7 +6,7 @@ import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './ru
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
 import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, plain, plural, showDay, volume } from './ui.js';
 
-const FAVORITE_RATING = 9;
+const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
 const TOP = 5;
 const BEST = 4;
 const ON_THE_SHELF = 24; // more than fits on one line; the rest is cut off
@@ -90,13 +90,14 @@ export function home(params) {
 
 // ---------- library ----------
 
+const newestFirst = (a, b) => lastFinished(b).localeCompare(lastFinished(a)) || (b.reads[0]?.started_on ?? '').localeCompare(a.reads[0]?.started_on ?? '') || b.created_at.localeCompare(a.created_at);
 const SORTERS = {
-  [SORT.NEWEST]: (a, b) => lastFinished(b).localeCompare(lastFinished(a)) || (b.reads[0]?.started_on ?? '').localeCompare(a.reads[0]?.started_on ?? '') || b.created_at.localeCompare(a.created_at),
-  [SORT.RATING]: (a, b) => (b.rating ?? -1) - (a.rating ?? -1),
+  [SORT.NEWEST]: newestFirst,
+  [SORT.RATING]: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || newestFirst(a, b),
   [SORT.TITLE]: (a, b) => a.title.localeCompare(b.title, 'vi'),
   [SORT.AUTHOR]: (a, b) => (a.authors[0] ?? '\uffff').localeCompare(b.authors[0] ?? '\uffff', 'vi'),
 };
-const onShelf = (b, shelf) => (shelf === SHELF.FAVORITES ? b.favorite || b.rating >= FAVORITE_RATING : b.status === shelf);
+const onShelf = (b, shelf) => (shelf === SHELF.FAVORITES ? b.rating >= FAVORITE_RATING : b.status === shelf);
 const matches = (b, q) => plain([b.title, b.original_title, ...b.authors, ...b.main_characters, ...b.genres, b.series?.name].join(' ')).includes(plain(q));
 /** What each filter in the address checks. */
 const FILTERS = {
@@ -108,9 +109,12 @@ const FILTERS = {
   genre: (b, v) => b.genres.includes(v),
   year: (b, v) => b.reads.some((r) => r.finished_on && yearOf(r.finished_on) === Number(v)),
 };
+const SORT_LABEL = { [SORT.NEWEST]: 'Newest first', [SORT.RATING]: 'Best rated', [SORT.TITLE]: 'By title', [SORT.AUTHOR]: 'By author' };
+/** The order when you did not choose one: favorites start with the best rated. */
+const usualSort = (params) => (params.get('shelf') === SHELF.FAVORITES ? SORT.RATING : SORT.NEWEST);
 const libraryBooks = (params) => state.books
   .filter((b) => Object.entries(FILTERS).every(([name, test]) => !params.get(name) || test(b, params.get(name))))
-  .sort(SORTERS[params.get('sort')] ?? SORTERS[SORT.NEWEST]);
+  .sort(SORTERS[params.get('sort')] ?? SORTERS[usualSort(params)]);
 
 export function library(params) {
   const shelf = params.get('shelf') ?? '';
@@ -121,7 +125,7 @@ export function library(params) {
   return listPage(`<h1>Library</h1><input type="search" data-filter="q" placeholder="Title, author or character" aria-label="Search" value="${esc(params.get('q') ?? '')}">`,
     `<div class="tools">${author ? `<button class="chip" data-do="set" data-name="author" data-value="" aria-pressed="true" aria-label="Show all authors">${esc(author)} ✕</button>` : ''}${shelves.map(([id, label]) => chip('shelf', id, label, id === shelf)).join('')}
       ${filter('language', 'Language', names('language'))}${filter('year', 'Year', yearsOf(finishedReads(state.books)).map((y) => [y, y]))}${filter('format', 'Format', Object.values(FORMAT).map((f) => [f, f]))}${filter('genre', 'Genre', names('genres'))}
-      ${filter('sort', 'Newest first', [[SORT.RATING, 'Best rated'], [SORT.TITLE, 'By title'], [SORT.AUTHOR, 'By author']])}
+      ${filter('sort', SORT_LABEL[usualSort(params)], Object.entries(SORT_LABEL).filter(([id]) => id !== usualSort(params)))}
       ${shelf === SHELF.TBR ? '<button class="chip" data-do="shuffle">Pick one for me</button>' : ''}</div>`);
 }
 
@@ -254,7 +258,6 @@ export function book(id) {
     <div><h1>${esc(b.title)}</h1><p class="by">${b.authors.map((name) => `<a href="${esc(link('library', { author: name }))}">${esc(name)}</a>`).join(', ')}</p>
       <div class="row"><select data-do-change="shelf" data-id="${b.id}" aria-label="Shelf">${SHELVES.map(([v, l]) => `<option value="${v}" ${v === b.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${b.status === STATUS.READING ? `<button class="btn primary" data-do="finish" data-id="${b.id}">Mark as finished</button>` : ''}
-        <button class="btn" data-do="heart" data-id="${b.id}" aria-pressed="${b.favorite}">${b.favorite ? '♥ Favorite' : '♡ Favorite'}</button>
         <button class="btn" data-do="edit" data-id="${b.id}">Edit</button></div>
       ${lookupPanel(b)}
       ${b.rating === null ? '' : `<p class="score"><b class="n">${b.rating}</b> <small>out of ${MAX_RATING}</small></p>`}

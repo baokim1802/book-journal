@@ -4,7 +4,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 [Supabase](https://supabase.com) database, and fills in covers, authors and main characters by itself.
 
 - **Home:** the books you have open (they turn slowly by themselves, or use <<, <, > and >>), a quote of the day, your latest finished books on a shelf, and the year in numbers: how many, in which language, and each month
-- **Library:** every book with its cover, author, rating, dates and characters, with search (accents don't matter) and filters by shelf, language, year, format and genre
+- **Library:** every book with its cover, author, rating, dates and characters, with search (accents don't matter) and filters by shelf, language, year, format and genre; Favorites shows every book you rated 9 or more, best first
 - **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, and authors
 - **Quotes:** one at a time (Spotlight) or several together (Wall), each with a link to its book
 - **Stats and calendar:** ratings, genres, authors, a yearly goal, and which days you were reading
