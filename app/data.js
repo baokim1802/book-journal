@@ -66,7 +66,9 @@ export const isLookingUp = (book) => searching.has(book.id)
 /** Books to look up together. Ones that were not found are left out: try those one by one, with a better title. */
 export const missingDetails = () => state.books.filter((b) => ![LOOKUP.DONE, LOOKUP.NOT_FOUND].includes(b.lookup_status) && !isLookingUp(b));
 export const missingCovers = () => state.books.filter((b) => b.lookup_status === LOOKUP.DONE && !b.cover_url && !isLookingUp(b));
-export const reading = () => state.books.filter((b) => b.status === STATUS.READING);
+const openSince = (b) => b.reads.find((r) => !r.finished_on)?.started_on ?? '';
+/** Books you are reading, the one you started last first. */
+export const reading = () => state.books.filter((b) => b.status === STATUS.READING).sort((a, b) => openSince(b).localeCompare(openSince(a)));
 
 // ---------- changes ----------
 
@@ -124,6 +126,12 @@ async function smallerPicture(file) {
 }
 
 // ---------- settings ----------
+
+export const DEFAULT_NAME = 'Book Journal';
+export const MAX_NAME = 30;
+const NAME_KEY = 'book_journal_name'; // the account is shared with other apps, so the name says which one it is for
+export const journalName = () => db.user?.data?.[NAME_KEY] || DEFAULT_NAME;
+export const renameJournal = (name) => db.setUserData({ [NAME_KEY]: name });
 
 export const apiKeys = () => db.select(TABLE.KEYS, 'select=id,name,created_at,last_used_at&order=created_at,id');
 export const functionUrl = (baseUrl) => `${baseUrl.replace(/\/+$/, '')}/functions/v1/${API_FUNCTION}`;

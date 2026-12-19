@@ -78,7 +78,9 @@ export async function startSupabase({ port = 0 } = {}) {
     const personOf = (token) => {
       try { return PEOPLE.find((p) => p.id === JSON.parse(Buffer.from(token.split('.')[1], 'base64url')).sub); } catch { return undefined; }
     };
-    const sessionFor = (p) => ({ access_token: jwt({ sub: p.id, role: 'authenticated' }), refresh_token: p.id, expires_in: DAY_SECONDS, user: { id: p.id, email: p.email } });
+    const settings = new Map(); // what people saved with their account
+    const userOf = (p) => ({ id: p.id, email: p.email, user_metadata: settings.get(p.id) ?? {} });
+    const sessionFor = (p) => ({ access_token: jwt({ sub: p.id, role: 'authenticated' }), refresh_token: p.id, expires_in: DAY_SECONDS, user: userOf(p) });
 
     const route = async (req) => {
       const url = new URL(req.url);
@@ -89,7 +91,12 @@ export async function startSupabase({ port = 0 } = {}) {
         const p = PEOPLE.find((x) => x.id === b.refresh_token || (x.email === b.email && x.password === b.password));
         return p ? json(200, sessionFor(p)) : json(400, { msg: 'Invalid login credentials' });
       }
-      if (url.pathname === '/auth/v1/user') { const p = personOf(token); return p ? json(200, { id: p.id, email: p.email }) : json(401, { msg: 'bad token' }); }
+      if (url.pathname === '/auth/v1/user') {
+        const p = personOf(token);
+        if (!p) return json(401, { msg: 'bad token' });
+        if (req.method === 'PUT') settings.set(p.id, { ...settings.get(p.id), ...(await req.json()).data });
+        return json(200, userOf(p));
+      }
       if (url.pathname.startsWith('/auth/v1/')) return json(200, {});
       if (url.pathname.startsWith('/functions/v1/')) return handler ? handler(req) : json(404, { message: 'Function not found' });
       if (url.pathname.startsWith('/storage/v1/object/')) {

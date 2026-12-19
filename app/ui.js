@@ -1,5 +1,6 @@
 // Small building blocks shared by all pages.
 import { STATUS, STATUS_LABEL } from './rules.js';
+import { daysBetween, lastFinished, timesRead, today } from './stats.js';
 
 const ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
 export const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ESCAPES[c]);
@@ -10,7 +11,8 @@ export const plain = (s) => String(s ?? '').normalize('NFD').replace(/\p{M}/gu, 
 export const showDay = (day, options = { day: 'numeric', month: 'short', year: 'numeric' }) =>
   new Intl.DateTimeFormat('en-US', { ...options, timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
 export const monthName = (month, style = 'long') => showDay(`2000-${String(month).padStart(2, '0')}-01`, { month: style });
-export const MONTH_EMOJI = ['❄️', '💌', '🌸', '🌷', '🌿', '☀️', '🏖️', '🌻', '🍁', '🎃', '🍂', '🎄'];
+export const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+export const link = (path, params) => `#/${path}?${new URLSearchParams(params)}`;
 
 const TOAST_MS = 4000;
 let toastTimer;
@@ -30,26 +32,45 @@ export function openSheet(title, body) {
 }
 export const closeSheet = () => sheet().close();
 
-/** A cover picture, or a drawn cover with the title while there is none. */
-export function cover(book, size = '') {
-  if (book.cover_url) return `<span class="cover ${size}"><img src="${esc(book.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
-  const shade = [...book.title].reduce((n, c) => n + c.codePointAt(0), 0) % 6;
-  return `<span class="cover drawn shade${shade} ${size}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`;
+/** Asks before something is deleted. Resolves to true or false. */
+export function ask(question, yes) {
+  const box = document.getElementById('ask');
+  box.innerHTML = `<form method="dialog"><p>${esc(question)}</p><footer><button class="btn" value="">Keep it</button><button class="btn primary" value="yes">${esc(yes)}</button></footer></form>`;
+  box.returnValue = '';
+  box.showModal();
+  return new Promise((resolve) => box.addEventListener('close', () => resolve(box.returnValue === 'yes'), { once: true }));
 }
 
-export const rating = (book) => (book.rating === null ? '' : `<span class="rating" title="Your rating out of 10">★ ${book.rating}</span>`);
+const SHADES = 6;
+/** A cover picture, or a drawn cover with the title while there is none. */
+export function cover(book) {
+  if (book.cover_url) return `<span class="cover"><img src="${esc(book.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
+  const shade = [...book.title].reduce((n, c) => n + c.codePointAt(0), 0) % SHADES;
+  return `<span class="cover drawn shade${shade}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`;
+}
 
 export const bookLink = (book, inner, cls = '') => `<a class="${cls}" href="#/book/${book.id}">${inner}</a>`;
 
-export const card = (book, note = '') => bookLink(book, `
-  ${cover(book)}
-  <strong>${esc(book.title)}</strong>
-  <small>${esc(book.authors.join(', '))}</small>
-  <small class="line">${rating(book)}${book.favorite ? '<span title="Favorite">❤️</span>' : ''}${note ? `<span>${esc(note)}</span>` : ''}</small>`, 'card');
+/** When you read it: the finish date, the day you are on, or the shelf it waits on. */
+function whenRead(book) {
+  const open = book.reads.find((r) => !r.finished_on);
+  if (book.status === STATUS.READING && open) return `Reading, day ${daysBetween(open.started_on, today())}`;
+  if (book.status !== STATUS.FINISHED || !lastFinished(book)) return STATUS_LABEL[book.status];
+  const times = timesRead(book);
+  return showDay(lastFinished(book)) + (times > 1 ? `, read ${times} times` : '');
+}
 
-export const grid = (books, note = () => '') => `<div class="grid">${books.map((b) => card(b, note(b))).join('')}</div>`;
+/** A book with its details next to the cover. `note` is an extra first line; `when` replaces the reading date. */
+export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${cover(book)}<span class="info">
+  ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}</strong><small>${esc(book.authors.join(', '))}</small>
+  <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}${book.favorite ? '<b title="Favorite">♥</b>' : ''}<span>${esc(when)}</span></small>
+  <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, 'card');
 
-export const empty = (emoji, text) => `<p class="empty"><span>${emoji}</span>${text}</p>`;
+const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6' };
+/** A round < or > button that sets `name` in the address to `value`. */
+export const arrow = (name, value, label, enabled = true, next = false) => `<button class="arrow" data-do="set" data-way="${next ? 'next' : 'back'}" data-name="${name}" data-value="${value}" aria-label="${label}" ${enabled ? '' : 'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${next ? ARROW.ON : ARROW.BACK}"/></svg></button>`;
+
+export const empty = (text) => `<p class="empty">${text}</p>`;
 
 export const chips = (items, href) => items.map((x) => (href ? `<a class="chip" href="${esc(href(x))}">${esc(x)}</a>` : `<span class="chip">${esc(x)}</span>`)).join('');
 
@@ -68,6 +89,9 @@ export function select(label, name, options, value = '', { required = false } = 
   const items = options.map(([v, text]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(text)}</option>`).join('');
   return `<div class="field"><label for="f-${name}">${esc(label)}${star}</label><select id="f-${name}" name="${name}" ${required ? 'required' : ''}>${items}</select></div>`;
 }
+
+/** Round buttons to choose one of a few values. */
+export const choice = (label, name, options, value = '', attrs = '') => `<fieldset class="field"><legend>${esc(label)}</legend><div class="row">${options.map(([v, text]) => `<label class="chip"><input type="radio" name="${name}" value="${esc(v)}" ${v === value ? 'checked' : ''} ${attrs}>${esc(text)}</label>`).join('')}</div></fieldset>`;
 
 export const suggestions = (id, items) => `<datalist id="${id}">${items.map((x) => `<option value="${esc(x)}">`).join('')}</datalist>`;
 

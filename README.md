@@ -3,12 +3,14 @@
 A reading journal for the web and iPhone. It keeps your books, dates, ratings, quotes, series and favorite characters in your own
 [Supabase](https://supabase.com) database, and fills in covers, authors and main characters by itself.
 
-- **Home:** what you are reading, your yearly goal, a pick from your to-read list and a quote of the day
-- **Library:** Reading, Bookshelf, TBR, Favorites, By year and Authors, with search (accents don't matter) and filters
-- **Stats and calendar:** finished per month and year by language, ratings, genres, authors, and which days you were reading
-- **Collections:** quotes, series with progress, favorite characters, the same story in several languages, repeat reads
+- **Reading:** the books you have open (turn them with < and >), a quote of the day, your latest finished books on a shelf, and the year in numbers: how many, in which language, and each month
+- **Library:** every book with its cover, author, rating, dates and characters, with search (accents don't matter) and filters by shelf, language, year, format and genre
+- **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, and authors
+- **Quotes:** one at a time or several together, each with a link to its book
+- **Stats and calendar:** behind "More stats" (on a phone, tap the numbers): ratings, genres, authors, a yearly goal, and which days you were reading
+- **Settings:** the name of your journal, pink or evening colors, import, backup and Shortcut keys
 - **iPhone Shortcuts:** add a book, or move it to Reading or Finished, without opening the app
-- **Import from Notion**, a backup file, dark mode, and an offline copy to look things up without internet
+- **Import from Notion**, a backup file, and an offline copy to look things up without internet
 
 ## Set it up
 
@@ -49,14 +51,14 @@ On the iPhone, open the site in Safari → **Share → Add to Home Screen**.
 
 ### 4. Your Notion journal
 
-In Notion: **••• → Export → Markdown & CSV**, with subpages. In the app: **More → Settings → Import from Notion**. You see what will be
+In Notion: **••• → Export → Markdown & CSV**, with subpages. In the app: **Settings → Import from Notion**. You see what will be
 added before anything is saved. Importing again only adds new entries and never changes the ones you have.
 
 Photos in HEIC format can only be opened by Safari. In another browser the import skips them and tells you which.
 
 ## iPhone Shortcut
 
-**More → Settings → New key** shows your key, the address and the steps. The request:
+**Settings → New key** shows your key, the address and the steps. The request:
 
 ```bash
 curl -X POST https://<project id>.supabase.co/functions/v1/book-api \
@@ -78,7 +80,7 @@ A key can only add and move books. Delete it in Settings to turn it off.
 
 ## Filling in details
 
-- **Automatic:** every new book is looked up when you add it. **More → Settings → Fill in all** does every book that is missing details, two at a time, while the page is open. You can stop and go on later. Books that end up without a cover can be searched again from the same place.
+- **Automatic:** every new book is looked up when you add it. **Settings → Fill in all** does every book that is missing details, two at a time, while the page is open. You can stop and go on later. Books that end up without a cover can be searched again from the same place.
 - **From Claude Code:** open it in this folder and run `/enrich 10`. It looks up ten books and needs no API key. The first time, run `npm run missing` in a terminal to sign in.
 
 Both only fill in empty details. To use another cover, open the book → **Change cover**.

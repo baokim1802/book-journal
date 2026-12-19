@@ -49,7 +49,7 @@ export function createClient({ url, publishableKey, storage }) {
       access_token: s.access_token,
       refresh_token: s.refresh_token,
       expires_at: Number(s.expires_at) || Math.floor(Date.now() / 1000) + (Number(s.expires_in) || 3600),
-      user: s.user ? { id: s.user.id, email: s.user.email } : null,
+      user: s.user ? { id: s.user.id, email: s.user.email, data: s.user.user_metadata ?? {} } : null,
     };
     storage.save(session);
   }
@@ -96,6 +96,13 @@ export function createClient({ url, publishableKey, storage }) {
 
     async setPassword(password) {
       await call('/auth/v1/user', { method: 'PUT', token: await token(), body: { password } });
+    },
+
+    /** Saves small settings with the account, so every device has them. Other settings stay as they are. */
+    async setUserData(data) {
+      const t = await token();
+      const user = await call('/auth/v1/user', { method: 'PUT', token: t, body: { data } });
+      keep({ ...session, user });
     },
 
     /** Signs out this device only. */

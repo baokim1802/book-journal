@@ -7,7 +7,7 @@ import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sha256Hex } from './rules.js';
 import { tally, today } from './stats.js';
 import { createClient } from './supa.js';
-import { SHELVES, closeSheet, cover, esc, field, openSheet, select, showDay, splitList, suggestions, toast } from './ui.js';
+import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, plural, select, showDay, splitList, suggestions, toast } from './ui.js';
 import { readZip } from './zip.js';
 
 const { TABLE, state, bookById } = data;
@@ -19,20 +19,29 @@ const FAILURES_BEFORE_STOP = 3;
 const REDRAW_EVERY = 6; // books
 const UNAUTHORIZED = 401;
 const KEY_BYTES = 24;
+const NOT_RATED = -0.25; // the place on the rating slider before 0
+const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
+const SWIPE = 50; // pixels
+const PHONE = matchMedia('(max-width: 800px)');
 
 const $main = document.getElementById('main');
-const $nav = document.getElementById('nav');
 const $sheet = document.getElementById('sheet');
 let db;
 
 // ---------- menu and pages ----------
 
-const MENU = [['', '🏠', 'Home'], ['library', '📚', 'Library'], null, ['stats', '📊', 'Stats'], ['more', '🌸', 'More']];
+const MENU = [['', 'Reading'], ['library', 'Library'], ['collections', 'Collections'], ['quotes', 'Quotes']];
 const PAGES = {
-  '': pages.home, library: pages.library, author: pages.author, stats: pages.stats, calendar: pages.calendar, more: pages.more, quotes: pages.quotes,
-  series: pages.series, characters: pages.characters, languages: pages.languages, repeats: pages.repeats, settings: () => pages.settings({ email: db.user.email, theme: localStorage.getItem(THEME) ?? '', bulk: bulk?.html }),
+  '': ({ params }) => pages.home(params),
+  library: ({ params }) => pages.library(params),
+  collections: ({ params }) => pages.collections(params),
+  quotes: ({ params }) => pages.quotes(params),
+  stats: ({ params }) => pages.stats(params),
+  calendar: ({ params }) => pages.calendar(params),
+  series: ({ id }) => pages.series(id),
+  book: ({ id }) => pages.book(id),
 };
-const MENU_OF = { book: 'library', author: 'library', calendar: 'stats', quotes: 'more', series: 'more', characters: 'more', languages: 'more', repeats: 'more', settings: 'more' };
+const MENU_OF = { book: 'library', series: 'collections', stats: '', calendar: '' };
 
 function where() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
@@ -41,26 +50,65 @@ function where() {
 }
 
 function draw() {
-  const { page, id, params } = where();
-  const current = MENU_OF[page] ?? page;
-  $nav.hidden = false;
-  $nav.innerHTML = MENU.map((m) => (m ? `<a href="#/${m[0]}" ${m[0] === current ? 'aria-current="page"' : ''}><span>${m[1]}</span>${m[2]}</a>` : '<button data-do="add" aria-label="Add a book">＋</button>')).join('');
-  $main.innerHTML = (state.offline ? '<p class="notice">📴 You are offline. This is the last saved copy.</p>' : '')
-    + (page === 'book' ? pages.book(id) : (PAGES[page] ?? pages.home)(params));
-  if (page === 'settings') drawKeys();
+  const place = where();
+  const current = MENU_OF[place.page] ?? place.page;
+  const name = data.journalName();
+  document.title = name;
+  document.getElementById('header').hidden = false;
+  document.getElementById('name').textContent = name;
+  document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
+  document.getElementById('offline').hidden = !state.offline;
+  $main.innerHTML = (PAGES[place.page] ?? PAGES[''])(place);
+  $main.querySelector('.tools [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // the row slides sideways on a phone
+  fillList();
   watchLookups();
+}
+
+/** Puts a page's long list on the screen. A computer shows as many entries as fit, with arrows to the rest; a phone shows all of them. */
+function fillList() {
+  const box = document.getElementById('results');
+  const place = where();
+  const list = box && pages.listOf(place);
+  if (!list) return;
+  const { items, cell, minWidth, rowHeight, none } = list;
+  const fits = (space, least) => Math.max(1, Math.floor((space + CELL_GAP) / (least + CELL_GAP)));
+  const columns = fits(box.clientWidth, minWidth);
+  const rows = fits(box.clientHeight, rowHeight);
+  const perPage = PHONE.matches ? Math.max(1, items.length) : columns * rows;
+  const last = Math.max(0, Math.ceil(items.length / perPage) - 1);
+  const page = Math.min(Number(place.params.get('p')) || 0, last);
+  box.style.setProperty('--columns', columns);
+  box.style.setProperty('--rows', rows);
+  box.innerHTML = items.length ? `<div class="cells">${items.slice(page * perPage, (page + 1) * perPage).map(cell).join('')}</div>` : empty(none);
+  document.getElementById('pager').innerHTML = `<small>${last ? `${page * perPage + 1} to ${Math.min(items.length, (page + 1) * perPage)} of ${items.length}` : items.length}</small>${last ? arrow('p', page - 1, 'Page before', page > 0) + arrow('p', page + 1, 'Next page', page < last, true) : ''}`;
+}
+
+const scrolled = () => [$main.scrollTop, document.getElementById('results')?.scrollTop ?? 0];
+function scrollBack([main, results]) {
+  $main.scrollTop = main;
+  const box = document.getElementById('results');
+  if (box) box.scrollTop = results;
 }
 
 /** Reloads from the account and redraws, keeping your place on the page. */
 async function reload() {
   await data.refresh();
-  const y = scrollY;
+  const place = scrolled();
   draw();
-  scrollTo(0, y);
+  scrollBack(place);
+}
+
+/** Changes one part of the address, such as the shelf or the page of a list. An empty value removes it. */
+function setParam(name, value) {
+  const { page, id, params } = where();
+  if (value === '') params.delete(name); else params.set(name, value);
+  if (name !== 'p') params.delete('p'); // another list starts at its first page
+  history.replaceState(null, '', `#/${[page, id].filter(Boolean).join('/')}?${params}`);
+  shownHash = location.hash;
 }
 
 /** Redrawing while you type would take the text away. */
-const canRedraw = () => !$sheet.open && !document.hidden && !$main.contains(document.activeElement);
+const canRedraw = () => !$sheet.open && !document.hidden && !document.activeElement.matches('input, textarea, select');
 
 let pollTimer;
 /** While a lookup is running, checks now and then whether it is done. */
@@ -90,10 +138,13 @@ async function run(work) {
 const known = (key) => tally(state.books.flatMap((b) => b[key] ?? [])).map(([v]) => v);
 const languageList = () => suggestions('languages', [...new Set([...Object.values(LANGUAGE), ...known('language')])]);
 const formats = [['', '–'], ...Object.values(FORMAT).map((f) => [f, f])];
-const bookOptions = (empty) => [['', empty], ...state.books.toSorted((a, b) => a.title.localeCompare(b.title, 'vi')).map((b) => [b.id, b.language ? `${b.title} (${b.language})` : b.title])];
+const bookOptions = (none) => [['', none], ...state.books.toSorted((a, b) => a.title.localeCompare(b.title, 'vi')).map((b) => [b.id, b.language ? `${b.title} (${b.language})` : b.title])];
 const buttons = (remove = '') => `<footer>${remove}<button class="btn primary">Save</button></footer>`;
 const deleteButton = (table, id, what) => (id ? `<button type="button" class="btn danger" data-do="delete" data-table="${table}" data-id="${id}" data-what="${esc(what)}">Delete</button>` : '');
-const ratingField = (value) => field(`Rating (0 to ${MAX_RATING})`, 'rating', { value: value ?? '', type: 'number', attrs: `min="0" max="${MAX_RATING}" step="0.25" inputmode="decimal"` });
+const ratingWords = (value) => (Number(value) === NOT_RATED ? 'not rated' : `${Number(value)} out of ${MAX_RATING}`);
+const ratingField = (value) => `<div class="field"><label for="f-rating">Rating: <output id="rating-words">${ratingWords(value ?? NOT_RATED)}</output></label>
+  <input type="range" id="f-rating" name="rating" min="${NOT_RATED}" max="${MAX_RATING}" step="0.25" value="${value ?? NOT_RATED}"></div>`;
+const ratingOrNull = (v) => (Number(v) === NOT_RATED ? null : Number(v));
 const form = (name, id, body) => `<form data-form="${name}" data-id="${id ?? ''}">${body}</form>`;
 
 const orNull = (v) => v.trim() || null;
@@ -102,14 +153,18 @@ const numberOrNull = (v) => (v === '' ? null : Number(v));
 function addSheet() {
   openSheet('Add a book', form('add', '', `
     ${field('Title', 'title', { required: true, attrs: 'autocomplete="off"' })}
-    ${field('Author', 'authors', { attrs: 'list="authors" autocomplete="off"', hint: 'Leave it empty and the lookup fills it in.' })}${suggestions('authors', known('authors'))}
-    ${select('Shelf', 'status', SHELVES.filter(([s]) => s !== STATUS.STOPPED), STATUS.READING, { required: true })}
-    ${field('Date', 'day', { type: 'date', value: today(), required: true, attrs: `max="${today()}"`, hint: 'The day you started or finished it. Not used for "To be read".' })}
-    <div class="pair">${field('Language', 'language', { attrs: 'list="languages"' })}${languageList()}${select('Format', 'format', formats)}</div>${buttons()}`));
+    ${field('Author', 'authors', { attrs: 'list="authors" autocomplete="off"' })}${suggestions('authors', known('authors'))}
+    ${choice('Language', 'language', [...Object.values(LANGUAGE).map((l) => [l, l]), ['', 'Not sure']])}
+    ${choice('Format', 'format', [...Object.values(FORMAT).map((f) => [f, f]), ['', 'Not sure']])}
+    <label class="check"><input type="checkbox" name="later"> Save it for the future</label>
+    <div id="started">${field('Started on', 'day', { type: 'date', value: today(), required: true, attrs: `max="${today()}"` })}</div>
+    <footer class="both"><button class="btn primary" name="details" value="yes">Add and look up details</button><button class="btn">Just add</button></footer>
+    <small>The lookup finds the cover, author, characters and more. It takes up to two minutes; you can go on in the meantime.</small>`));
 }
 
 function finishSheet(book) {
-  openSheet(`Finished "${book.title}"`, form('finish', book.id, `
+  openSheet('Finished!', form('finish', book.id, `
+    <div class="which">${cover(book)}<h3>${esc(book.title)}</h3></div>
     ${field('Finished on', 'day', { type: 'date', value: today(), required: true, attrs: `max="${today()}" ${book.reads[0]?.started_on && !book.reads[0].finished_on ? `min="${book.reads[0].started_on}"` : ''}` })}
     ${ratingField(book.rating)}${buttons()}`));
 }
@@ -119,7 +174,7 @@ function editSheet(b) {
   openSheet('Edit', form('edit', b.id, `
     ${field('Title', 'title', { value: b.title, required: true })}
     ${field('Authors', 'authors', { value: b.authors.join(', '), hint: 'Put a comma between names.' })}
-    <div class="pair">${ratingField(b.rating)}${select('Format', 'format', formats, b.format)}</div>
+    ${ratingField(b.rating)}${select('Format', 'format', formats, b.format)}
     ${field('Genres', 'genres', { value: b.genres.join(', ') })}
     ${field('Main characters', 'main_characters', { value: b.main_characters.join(', ') })}
     <div class="pair">${field('Language', 'language', { value: b.language, attrs: 'list="languages"' })}${languageList()}${field('Pages', 'pages', { value: b.pages, type: 'number', attrs: 'min="1" step="1"' })}</div>
@@ -187,19 +242,20 @@ async function storyOf(book, twinId) {
 
 const FORMS = {
   async add(f) {
-    const added = await data.addBook({ title: f.title, authors: splitList(f.authors), status: f.status, day: f.day, language: orNull(f.language), format: orNull(f.format) });
-    if (added.result === ADD_RESULT.ADDED) startLookup(added.id);
-    toast({ [ADD_RESULT.ADDED]: `Added to ${STATUS_LABEL[f.status]}`, [ADD_RESULT.MOVED]: `Already in your journal. Moved to ${STATUS_LABEL[f.status]}`, [ADD_RESULT.UNCHANGED]: 'Already in your journal' }[added.result]);
-    location.hash = `#/book/${added.id}`;
+    const status = f.later ? STATUS.TBR : STATUS.READING;
+    const added = await data.addBook({ title: f.title, authors: splitList(f.authors), status, day: f.day ?? today(), language: orNull(f.language), format: orNull(f.format) });
+    if (f.details && (added.result === ADD_RESULT.ADDED || bookById(added.id)?.lookup_status !== LOOKUP.DONE)) startLookup(added.id);
+    toast({ [ADD_RESULT.ADDED]: `Added to ${STATUS_LABEL[status]}`, [ADD_RESULT.MOVED]: `Already in your journal. Moved to ${STATUS_LABEL[status]}`, [ADD_RESULT.UNCHANGED]: 'Already in your journal' }[added.result]);
+    location.hash = added.result === ADD_RESULT.ADDED && !f.later ? '#/' : `#/book/${added.id}`;
   },
   async finish(f, id) {
     await data.setStatus(id, STATUS.FINISHED, f.day);
-    await data.saveRow(TABLE.BOOKS, id, { rating: numberOrNull(f.rating) });
-    toast('🎉 Finished!');
+    await data.saveRow(TABLE.BOOKS, id, { rating: ratingOrNull(f.rating) });
+    toast('Finished! It is on the shelf now.');
   },
   async edit(f, id) {
     await data.saveRow(TABLE.BOOKS, id, {
-      title: f.title.trim(), authors: splitList(f.authors), rating: numberOrNull(f.rating), format: orNull(f.format), genres: splitList(f.genres), main_characters: splitList(f.main_characters),
+      title: f.title.trim(), authors: splitList(f.authors), rating: ratingOrNull(f.rating), format: orNull(f.format), genres: splitList(f.genres), main_characters: splitList(f.main_characters),
       language: orNull(f.language), pages: numberOrNull(f.pages), series_id: orNull(f.series_id), series_no: numberOrNull(f.series_no), original_title: orNull(f.original_title), original_language: orNull(f.original_language),
       release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', description: orNull(f.description), notes: f.notes.trim(),
     });
@@ -221,6 +277,7 @@ const FORMS = {
   },
   async cover(f, id) { await changeCover(id, () => data.coverFromLink(id, f.url.trim())); },
   goal: (f, year) => data.setGoal(Number(year), numberOrNull(f.target)),
+  name: (f) => data.renameJournal(f.name.trim() || data.DEFAULT_NAME),
   async key(f) {
     const secret = KEY_PREFIX + [...crypto.getRandomValues(new Uint8Array(KEY_BYTES))].map((b) => b.toString(16).padStart(2, '0')).join('');
     await data.saveRow(TABLE.KEYS, null, { name: f.name.trim(), key_hash: await sha256Hex(secret), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
@@ -273,7 +330,37 @@ async function lookUpAll(queue) {
   bulk = null;
   await run(reload);
   if (failed) reason ||= state.books.find((b) => b.lookup_status === LOOKUP.FAILED)?.lookup_error ?? '';
-  toast(failed ? `${done - failed} looked up, ${failed} failed. ${reason}` : `✨ ${done} books looked up`, failed > 0);
+  toast(failed ? `${done - failed} looked up, ${failed} failed. ${reason}` : `${plural(done, 'book')} looked up`, failed > 0);
+  if (document.getElementById('bulk')) fillSheet();
+}
+
+// ---------- settings ----------
+
+const THEMES = [['light', 'Pink'], ['dark', 'Evening'], ['', 'Same as the device']];
+const row = (action, label, note = '') => `<li><button data-do="${action}">${label}<small>${note}</small></button></li>`;
+
+function settingsSheet() {
+  const left = data.missingDetails().length;
+  openSheet('Settings', `${form('name', '', `${field('Name of your journal', 'name', { value: data.journalName(), required: true, attrs: `maxlength="${data.MAX_NAME}"` })}${buttons()}`)}
+    ${choice('Colors', 'theme', THEMES, localStorage.getItem(THEME) ?? '', 'data-do-change="theme"')}
+    <ul class="list">${row('fill-sheet', 'Fill in missing details', bulk ? 'Working…' : left || '')}${row('import-sheet', 'Import from Notion')}${row('keys-sheet', 'iPhone Shortcuts')}${row('backup', 'Download a backup', 'Everything except pictures')}${row('sign-out', 'Sign out', esc(db.user.email))}</ul>`);
+}
+
+function fillSheet() {
+  const left = data.missingDetails().length;
+  const bare = data.missingCovers().length;
+  const idle = `<p>${left ? `${plural(left, 'book')} ${left === 1 ? 'has' : 'have'} not been looked up yet. The lookup finds covers, authors, characters and more. It never changes what you typed.` : 'Every book has been looked up.'}</p>
+    ${left ? `<p>Keep the page open while it works. You can stop and go on later.</p><button class="btn primary" data-do="bulk">Fill in all ${left}</button>` : ''}
+    ${bare ? `<p>${plural(bare, 'book')} ${bare === 1 ? 'was' : 'were'} looked up but ${bare === 1 ? 'has' : 'have'} no cover.</p><button class="btn" data-do="bulk-covers">Search again for ${bare === 1 ? 'it' : 'them'}</button>` : ''}`;
+  openSheet('Fill in missing details', `<div id="bulk">${bulk?.html ?? idle}</div>`);
+}
+
+const importSheet = () => openSheet('Import from Notion', `<p>In Notion, open Reading Journal → ••• → Export → Markdown & CSV, with subpages. Then choose the zip file. You see what will be added before anything is saved, and importing again only adds what is new.</p>
+  <label class="btn primary">Choose the zip file<input type="file" accept=".zip,application/zip" hidden data-do-change="import"></label><div id="import"></div>`);
+
+function keysSheet() {
+  openSheet('iPhone Shortcuts', '<p>A key lets a Shortcut add books for you.</p><div id="keys"></div><button class="btn primary" data-do="new-key">New key</button>');
+  drawKeys();
 }
 
 // ---------- import ----------
@@ -308,7 +395,7 @@ async function importNow() {
   await data.importRows(rows);
   pendingImport = null;
   await reload();
-  document.getElementById('import').innerHTML = `<p>🎉 Imported ${rows.books.length} books.</p>${problems.map((p) => `<p>${esc(p)}</p>`).join('')}`;
+  document.getElementById('import').innerHTML = `<p>Imported ${plural(rows.books.length, 'book')}.</p>${problems.map((p) => `<p>${esc(p)}</p>`).join('')}`;
 }
 
 // ---------- keys for Shortcuts ----------
@@ -337,6 +424,17 @@ const saving = async (work) => { await work(); await reload(); };
 /** What buttons do, by their data-do name. */
 const ACTIONS = {
   close: closeSheet,
+  back: () => (cameFrom ? history.back() : location.replace('#/library')),
+  set(el) {
+    const { name, value, way } = el.dataset;
+    setParam(name, value);
+    draw();
+    $main.querySelector(way ? `[data-name="${name}"][data-way="${way}"]` : `[data-name="${name}"][aria-pressed="true"]`)?.focus(); // so the keyboard stays where it was
+  },
+  settings: settingsSheet,
+  'fill-sheet': fillSheet,
+  'import-sheet': importSheet,
+  'keys-sheet': keysSheet,
   add: addSheet,
   finish: (el) => finishSheet(theBook(el)),
   edit: (el) => editSheet(theBook(el)),
@@ -350,7 +448,7 @@ const ACTIONS = {
   shuffle() {
     const list = state.books.filter((b) => b.status === STATUS.TBR);
     const b = list[Math.floor(Math.random() * list.length)];
-    openSheet('🎲 How about…', `<div class="center">${cover(b, 'large')}<h3>${esc(b.title)}</h3><p>${esc(b.authors.join(', '))}</p>
+    openSheet('How about…', `<div class="center">${cover(b)}<h3>${esc(b.title)}</h3><p>${esc(b.authors.join(', '))}</p>
       <div class="row"><button class="btn primary" data-do="start-pick" data-id="${b.id}">Start reading</button><button class="btn" data-do="shuffle">Another</button></div></div>`);
   },
   async 'start-pick'(el) { await saving(() => data.setStatus(el.dataset.id, STATUS.READING)); closeSheet(); },
@@ -359,13 +457,13 @@ const ACTIONS = {
   async 'use-cover'(el) { await saving(() => changeCover(el.dataset.id, () => data.coverFromLink(el.dataset.id, el.dataset.url))); closeSheet(); },
   async 'remove-cover'(el) { await saving(() => changeCover(el.dataset.id, () => data.saveRow(TABLE.BOOKS, el.dataset.id, { cover_url: null }))); closeSheet(); },
   async 'remove-photo'(el) {
-    if (!confirm('Delete this photo?')) return;
+    if (!await ask('Delete this photo?', 'Delete')) return;
     await saving(() => data.saveRow(TABLE.BOOKS, el.dataset.id, { photos: theBook(el).photos.filter((p) => p !== el.dataset.url) }));
     await data.removeImages([el.dataset.url]);
   },
   async delete(el) {
     const { table, id, what } = el.dataset;
-    if (!confirm(`Delete ${what}?`)) return;
+    if (!await ask(`Delete ${what}?`, 'Delete')) return;
     const book = table === TABLE.BOOKS ? bookById(id) : null;
     const person = table === TABLE.CHARACTERS ? state.characters.find((c) => c.id === id) : null;
     await data.removeRow(table, id);
@@ -408,11 +506,14 @@ const CHANGES = {
 };
 
 function filterLibrary(el) {
-  const { params } = where();
-  if (el.value) params.set(el.dataset.filter, el.value); else params.delete(el.dataset.filter);
-  history.replaceState(null, '', `#/library?${params}`);
-  document.getElementById('results').innerHTML = pages.libraryResults(params);
+  setParam(el.dataset.filter, el.value);
+  fillList();
 }
+
+const places = new Map(); // how far each page was scrolled, to come back to the same spot
+let shownHash = location.hash;
+let shownPlace = [0, 0];
+let cameFrom = false; // whether there is an earlier page in this app to go back to
 
 async function press(el) {
   el.disabled = true; // no second tap while it is working
@@ -426,10 +527,29 @@ function listen() {
     if (el) press(el);
     else if (e.target === $sheet) closeSheet(); // a tap next to the sheet
   });
+  // The left and right keys, and a swipe on a phone, do the same as the < and > buttons.
+  const turn = (box, way) => box.querySelector(`[data-way="${way}"]:enabled`)?.click();
   document.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && e.target.matches('blockquote[data-do]')) press(e.target);
+    const way = { ArrowLeft: 'back', ArrowRight: 'next' }[e.key];
+    if (way && !$sheet.open && !e.target.matches('input, textarea, select')) turn($main, way);
   });
-  document.addEventListener('input', (e) => { if (e.target.dataset.filter) filterLibrary(e.target); });
+  let touch = null;
+  document.addEventListener('touchstart', (e) => { touch = { box: e.target.closest('[data-swipe]'), x: e.touches[0].clientX, y: e.touches[0].clientY }; }, { passive: true });
+  document.addEventListener('touchend', (e) => {
+    const x = e.changedTouches[0].clientX - touch.x, y = e.changedTouches[0].clientY - touch.y;
+    if (!touch.box || Math.abs(x) < SWIPE || Math.abs(x) < Math.abs(y)) return;
+    const pager = touch.box.querySelector('[data-way]') ? touch.box : $main;
+    turn(pager, x < 0 ? 'next' : 'back');
+  });
+  document.addEventListener('input', (e) => {
+    if (e.target.dataset.filter) filterLibrary(e.target);
+    if (e.target.id === 'f-rating') document.getElementById('rating-words').textContent = ratingWords(e.target.value);
+    if (e.target.name === 'later') {
+      document.getElementById('started').hidden = e.target.checked;
+      document.getElementById('f-day').disabled = e.target.checked; // a hidden field must not stop the form
+    }
+  });
+  addEventListener('resize', fillList);
   document.addEventListener('change', (e) => {
     const name = e.target.dataset.doChange;
     if (name && (e.target.type !== 'file' || e.target.files.length)) run(() => CHANGES[name](e.target));
@@ -438,16 +558,24 @@ function listen() {
     const { form: name, id } = e.target.dataset;
     if (!name) return;
     e.preventDefault();
-    const button = e.target.querySelector('footer .primary');
-    button.disabled = true;
+    const values = Object.fromEntries(new FormData(e.target, e.submitter)); // with the button that was pressed
+    const all = [...e.target.querySelectorAll('footer button')];
+    for (const b of all) b.disabled = true;
     await run(async () => {
-      const keepOpen = await FORMS[name](Object.fromEntries(new FormData(e.target)), id);
+      const keepOpen = await FORMS[name](values, id);
       if (keepOpen !== true) closeSheet();
       await reload();
     });
-    button.disabled = false;
+    for (const b of all) b.disabled = false;
   });
-  addEventListener('hashchange', () => { draw(); scrollTo(0, 0); });
+  addEventListener('hashchange', () => {
+    places.set(shownHash, shownPlace);
+    shownHash = location.hash;
+    cameFrom = true;
+    draw();
+    scrollBack(places.get(shownHash) ?? [0, 0]);
+  });
+  document.addEventListener('scroll', () => { shownPlace = scrolled(); }, { passive: true, capture: true });
   // Coming back to the app shows what a Shortcut or another device added.
   document.addEventListener('visibilitychange', () => { if (canRedraw()) run(reload); });
 }

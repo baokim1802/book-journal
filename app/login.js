@@ -1,5 +1,6 @@
 // The sign-in page. There is no "create account" on purpose: sign-ups are turned off in Supabase
 // and people are invited from its dashboard. Invite and password emails link back here.
+import { DEFAULT_NAME } from './data.js';
 import { esc, field } from './ui.js';
 
 const LINK = { INVITE: 'invite', RECOVERY: 'recovery' };
@@ -28,14 +29,14 @@ function onSubmit(work) {
 }
 
 const choosePassword = (db) => new Promise((resolve) => {
-  page(`<h1>🍄 Choose a password</h1><p>Signed in as ${esc(db.user.email)}.</p><form>
+  page(`<h1>Choose a password</h1><p>Signed in as ${esc(db.user.email)}.</p><form>
     ${field('Password', 'password', { type: 'password', required: true, attrs: 'minlength="8" autocomplete="new-password"', hint: 'At least 8 characters' })}
     <button class="btn primary">Save</button></form>`);
   onSubmit(async (form) => { await db.setPassword(form.get('password')); resolve(); });
 });
 
 const signInForm = (db, notice) => new Promise((resolve) => {
-  page(`<h1>🍄 Book Journal</h1><form>
+  page(`<h1>${DEFAULT_NAME}</h1><form>
     ${field('Email', 'email', { type: 'email', required: true, attrs: 'autocomplete="email"' })}
     ${field('Password', 'password', { type: 'password', required: true, attrs: 'autocomplete="current-password"' })}
     <button class="btn primary">Sign in</button></form><button class="link" id="forgot">Forgot password?</button>`);

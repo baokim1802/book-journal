@@ -146,6 +146,14 @@ test('other people see and change nothing of yours', async () => {
   assert.equal(res.status, 401, 'signed-out visitors');
 });
 
+test('the name of the journal is saved with the account', async () => {
+  await me.setUserData({ book_journal_name: 'Trang' });
+  await me.setUserData({ other_app: 1 });
+  assert.deepEqual(me.user.data, { book_journal_name: 'Trang', other_app: 1 });
+  assert.deepEqual((await signIn(PEOPLE[0])).user.data.book_journal_name, 'Trang');
+  assert.deepEqual(other.user.data, {});
+});
+
 test('editing dates moves the book to the right shelf', async () => {
   const { id } = await me.rpc('book_add', { p_user: me.user.id, p_title: 'Dates', p_authors: [], p_status: STATUS.READING, p_day: '2026-01-01' });
   const save = (read, from, to) => me.rpc('book_save_read', { p_read: read, p_book: id, p_started: from, p_finished: to });

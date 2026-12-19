@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { readNotionExport } from '../app/notion-import.js';
-import { calendarMonth, daysBetween, finishedReads, goalPace, pickOfTheDay, tally, yearOf } from '../app/stats.js';
+import { calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, pickOfTheDay, sameStories, tally, timesRead, yearOf } from '../app/stats.js';
 import { createClient } from '../app/supa.js';
 import { readZip } from '../app/zip.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
@@ -57,6 +57,9 @@ test('counts', () => {
   assert.deepEqual([march.weekday, march.days.length, march.days[0].reading.length, march.days[1].finished.length, march.days[2].reading.length], [0, 31, 1, 1, 0]);
   assert.equal(calendarMonth([], 2024, 2, '2026-12-18').days.length, 29);
   assert.equal(pickOfTheDay([], '2026-12-18'), null);
+  assert.deepEqual([lastFinished(book), lastFinished({ reads: [] })], ['2026-03-02', '']);
+  assert.deepEqual([timesRead(book), timesRead({ reads: [{ finished_on: null }], read_before: true })], [2, 1]);
+  assert.deepEqual(sameStories([{ id: 1, work_id: 'a' }, { id: 2, work_id: null }, { id: 3, work_id: 'a' }, { id: 4, work_id: 'b' }]).map((l) => l.map((b) => b.id)), [[1, 3]]);
 });
 
 // Your own export, when it is on this computer.

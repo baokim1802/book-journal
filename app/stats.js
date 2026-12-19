@@ -1,4 +1,4 @@
-// Counts for the home page and the stats page. Everything is worked out from the books and their reads.
+// Counts for the pages. Everything is worked out from the books and their reads.
 import { STATUS } from './rules.js';
 
 const DAY_MS = 86400000;
@@ -31,6 +31,13 @@ export function tally(names) {
 }
 
 export const average = (numbers) => (numbers.length ? numbers.reduce((a, b) => a + b, 0) / numbers.length : null);
+
+/** The newest finish date of a book, or '' when it was never finished. */
+export const lastFinished = (book) => book.reads.find((r) => r.finished_on)?.finished_on ?? '';
+/** How many times a book was finished, counting a read from before this journal. */
+export const timesRead = (book) => book.reads.filter((r) => r.finished_on).length + (book.read_before ? 1 : 0);
+/** Books that are the same story in different languages, as lists of two or more. */
+export const sameStories = (books) => Object.values(Object.groupBy(books.filter((b) => b.work_id), (b) => b.work_id)).filter((list) => list.length > 1);
 
 /** Where you should be today to reach the yearly goal: books ahead (positive) or behind (negative). */
 export function goalPace(done, target, year, day) {

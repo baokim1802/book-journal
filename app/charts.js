@@ -11,7 +11,7 @@ const table = (head, rows) => `<details class="numbers"><summary>Show as a table
   <thead><tr>${head.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead>
   <tbody>${rows.map((r) => `<tr>${r.map((v) => `<td>${esc(v)}</td>`).join('')}</tr>`).join('')}</tbody></table></details>`;
 
-const figure = (title, body) => `<figure class="panel chart"><figcaption>${esc(title)}</figcaption>${body}</figure>`;
+const figure = (title, body) => `<figure class="chart"><figcaption>${esc(title)}</figcaption>${body}</figure>`;
 
 /** Columns split by language. `groups` is [{ label, name, reads }]: a short label for the axis and the full name. */
 export function languageColumns(title, groups) {
@@ -65,5 +65,5 @@ export function watchTips() {
   };
   document.addEventListener('pointerover', show);
   document.addEventListener('focusin', show);
-  document.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true });
+  document.addEventListener('scroll', () => { tip.hidden = true; }, { passive: true, capture: true });
 }
