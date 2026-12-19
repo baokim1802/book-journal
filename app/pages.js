@@ -1,6 +1,6 @@
 // The pages. Each one returns its HTML from the journal in memory; app.js handles the taps.
 // Long lists are described by `listOf`, and app.js shows as many entries as fit on the screen.
-import { bars, columns, languageColumns } from './charts.js';
+import { bars, bookPiles, columns, languageColumns } from './charts.js';
 import { bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
@@ -8,7 +8,7 @@ import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, m
 
 const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
 const TOP = 5;
-const BEST = 4;
+const STATS_VIEW = { TIME: 'time', BEST: 'best-books', TASTE: 'taste' }; // also the style of each view in style.css
 const ON_THE_SHELF = 24; // more than fits on one line; the rest is cut off
 const YEARS_ON_CHART = 8;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -315,19 +315,26 @@ export function stats(params) {
   const ratings = tally(rated.map((b) => Math.floor(b.rating)));
   const goal = state.goals.find((g) => g.year === year);
   const perYear = years.slice(0, YEARS_ON_CHART).toReversed().map((y) => ({ label: String(y), name: String(y), reads: readsInYear(finished, y) }));
-  return `<div class="stats"><div class="top"><h1>Stats</h1>${year ? `<button class="btn" data-do="goal" data-id="${year}">${goal ? 'Change the goal' : 'Set a goal'}</button>` : ''}<a class="btn" href="#/calendar">Calendar</a></div>
-    <div class="tools">${chip('year', ALL_YEARS, 'All years', !year)}${years.map((y) => chip('year', y, String(y), y === year)).join('')}</div>
-    <div class="tiles">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'finished')}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
-      ${withPages.length ? tile(withPages.reduce((n, { book: b }) => n + b.pages, 0).toLocaleString('en-US'), `pages, from the ${withPages.length} with a page count`) : ''}</div>
-    <div class="charts">
-      ${year ? languageColumns(`Finished each month of ${year}`, allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) })))
-    : languageColumns('Finished each year', perYear)}
-      ${rated.length ? columns('Your ratings (7 means 7 to 7.99)', Array.from({ length: MAX_RATING }, (_, i) => [String(i + 1), ratings.find(([r]) => r === i + 1)?.[1] ?? 0])) : ''}
-      ${bars('Format', tally(books.map((b) => b.format).filter(Boolean)))}
-      ${bars('Top genres', tally(books.flatMap((b) => b.genres)).slice(0, TOP), { href: (genre) => link('library', { genre }) })}
+  const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
+  const pages = withPages.reduce((n, { book: b }) => n + b.pages, 0);
+  const views = {
+    [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
+        ${pages ? tile(pages.toLocaleString('en-US'), `pages, from the ${withPages.length} with a page count`) : ''}</div>
+      ${year ? bookPiles(`Finished each month of ${year}`, byMonth) : languageColumns('Finished each year', perYear)}`,
+    [STATS_VIEW.BEST]: () => (rated.length ? `<figure class="chart"><figcaption>Your top ${Math.min(TOP, rated.length)}</figcaption><ol class="best">${rated.toSorted(SORTERS[SORT.RATING]).slice(0, TOP).map((b, i) => `<li>${bookLink(b, `${volume(b)}<b class="n">${i + 1}</b><span><strong>${esc(b.title)}</strong><small>★ ${b.rating}</small></span>`)}</li>`).join('')}</ol></figure>
+      ${columns('All your ratings', Array.from({ length: MAX_RATING }, (_, i) => [String(i + 1), ratings.find(([r]) => r === i + 1)?.[1] ?? 0]), { hint: '7 also counts 7.25, 7.5 and 7.75.' })}` : empty('No ratings yet.')),
+    [STATS_VIEW.TASTE]: () => `${bars('Top genres', tally(books.flatMap((b) => b.genres)).slice(0, TOP), { href: (genre) => link('library', { genre }) })}
       ${bars('Top authors', tally(books.flatMap((b) => b.authors)).slice(0, TOP), { href: (author) => link('library', { author }) })}
-      ${rated.length ? `<figure class="chart"><figcaption>Best rated</figcaption><div class="best">${rated.toSorted(SORTERS[SORT.RATING]).slice(0, BEST).map((b) => `<a href="#/book/${b.id}" title="${esc(b.title)}">${cover(b)}<small>★ ${b.rating}</small></a>`).join('')}</div></figure>` : ''}
-    </div></div>`;
+      ${bars('Format', tally(books.map((b) => b.format).filter(Boolean)))}` || empty('No genres or authors yet.'),
+  };
+  const view = views[params.get('show')] ? params.get('show') : STATS_VIEW.TIME;
+  const label = { [STATS_VIEW.TIME]: year ? 'Month by month' : 'Year by year', [STATS_VIEW.BEST]: 'Best books', [STATS_VIEW.TASTE]: 'Genres and authors' };
+  const at = years.indexOf(year);
+  return `<div class="page stats"><div class="top"><h1>${year ? `${year} in books` : 'All my years'}</h1>
+      ${year ? arrow('year', years[at + 1] ?? '', 'Year before', at < years.length - 1) + arrow('year', years[at - 1] ?? '', 'Next year', at > 0, true) : ''}${chip('year', year ? ALL_YEARS : years[0], 'All years', !year)}<i></i>
+      ${year ? `<button class="btn" data-do="goal" data-id="${year}">${goal ? 'Change the goal' : 'Set a goal'}</button>` : ''}<a class="btn" href="#/calendar">Calendar</a></div>
+    <div class="tools">${Object.entries(label).map(([id, text]) => chip('show', id, text, id === view)).join('')}</div>
+    <div class="charts ${view}">${views[view]()}</div></div>`;
 }
 
 export function calendar(params) {

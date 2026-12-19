@@ -13,22 +13,27 @@ const table = (head, rows) => `<details class="numbers"><summary>Show as a table
 
 const figure = (title, body) => `<figure class="chart"><figcaption>${esc(title)}</figcaption>${body}</figure>`;
 
-/** Columns split by language. `groups` is [{ label, name, reads }]: a short label for the axis and the full name. */
-export function languageColumns(title, groups) {
-  const counted = groups.map((g) => ({ ...g, parts: LANGUAGE_SERIES.map(([name]) => g.reads.filter(({ book }) => seriesOf(book.language) === name).length) }));
-  const used = LANGUAGE_SERIES.map((s, i) => [...s, i]).filter(([, , i]) => counted.some((g) => g.parts[i]));
-  const top = Math.max(1, ...counted.map((g) => g.reads.length));
-  const column = (g) => {
-    const tip = [g.name, ...used.filter(([, , i]) => g.parts[i]).map(([name, , i]) => `${name}: ${g.parts[i]}`)].join('\n');
-    const parts = used.filter(([, , i]) => g.parts[i]).map(([, color, i]) => `<i class="${color}" style="flex-grow:${g.parts[i]}"></i>`).reverse().join('');
-    return `<div class="col" tabindex="0" data-tip="${esc(tip)}"><b>${g.reads.length || ''}</b><div class="stack" style="height:${(g.reads.length / top) * 100}%">${parts}</div></div>`;
-  };
+/** A chart split by language, with a legend and a table. `groups` is [{ label, name, reads }]: a short label for the axis and the full name. `column` draws what stands above one label. */
+function languageFigure(title, groups, look, column) {
+  const counted = groups.map((g) => ({ ...g, parts: LANGUAGE_SERIES.map(([name, color]) => ({ name, color, reads: g.reads.filter(({ book }) => seriesOf(book.language) === name) })) }));
+  const used = LANGUAGE_SERIES.filter((_, i) => counted.some((g) => g.parts[i].reads.length));
+  const most = Math.max(1, ...counted.map((g) => g.reads.length));
   const legend = used.length > 1 ? `<div class="legend">${used.map(([name, color]) => `<span><i class="${color}"></i>${esc(name)}</span>`).join('')}</div>` : '';
   return figure(title, `${legend}
-    <div class="cols">${counted.map(column).join('')}</div>
+    <div class="cols ${look}" style="--most:${most}">${counted.map((g) => column(g, most)).join('')}</div>
     <div class="axis">${counted.map((g) => `<span>${esc(g.label)}</span>`).join('')}</div>
-    ${table(['', ...used.map(([name]) => name), 'Total'], counted.map((g) => [g.name, ...used.map(([, , i]) => g.parts[i]), g.reads.length]))}`);
+    ${table(['', ...used.map(([name]) => name), 'Total'], counted.map((g) => [g.name, ...used.map(([name]) => g.parts.find((p) => p.name === name).reads.length), g.reads.length]))}`);
 }
+
+/** Columns split by language. */
+export const languageColumns = (title, groups) => languageFigure(title, groups, '', (g, most) => {
+  const parts = g.parts.filter((p) => p.reads.length);
+  const tip = [g.name, ...parts.map((p) => `${p.name}: ${p.reads.length}`)].join('\n');
+  return `<div class="col" tabindex="0" data-tip="${esc(tip)}"><b>${g.reads.length || ''}</b><div class="stack" style="height:${(g.reads.length / most) * 100}%">${parts.map((p) => `<i class="${p.color}" style="flex-grow:${p.reads.length}"></i>`).reverse().join('')}</div></div>`;
+});
+
+/** A pile of books for every group: one small book for each one you finished, which opens its page. */
+export const bookPiles = (title, groups) => languageFigure(title, groups, 'piles', (g) => `<div class="col"><b>${g.reads.length || ''}</b>${g.parts.flatMap((p) => p.reads.map(({ book }) => `<a class="lying ${p.color}" href="#/book/${book.id}" data-tip="${esc(book.title)}" aria-label="${esc(book.title)}"><span>${esc(book.title)}</span></a>`)).reverse().join('')}</div>`);
 
 /** Horizontal bars, longest first. `rows` is [[name, count]]; `href` makes the names links. */
 export function bars(title, rows, { href, unit = 'books' } = {}) {
@@ -36,18 +41,18 @@ export function bars(title, rows, { href, unit = 'books' } = {}) {
   const top = Math.max(...rows.map(([, n]) => n));
   return figure(title, `<div class="bars">${rows.map(([name, n]) => `
     <div class="bar" data-tip="${esc(`${name}\n${n} ${unit}`)}">
-      <span>${href ? `<a href="${esc(href(name))}">${esc(name)}</a>` : esc(name)}</span>
-      <div><i class="c2" style="width:${(n / top) * 100}%"></i></div><b>${n}</b>
+      <span>${href ? `<a href="${esc(href(name))}">${esc(name)}</a>` : esc(name)}</span><b>${n}</b>
+      <i class="c2" style="width:${(n / top) * 100}%"></i>
     </div>`).join('')}</div>`);
 }
 
 /** Simple columns in one color. `rows` is [[label, count]]. */
-export function columns(title, rows, unit = 'books') {
+export function columns(title, rows, { hint = '', unit = 'books' } = {}) {
   const top = Math.max(1, ...rows.map(([, n]) => n));
   return figure(title, `
     <div class="cols">${rows.map(([label, n]) => `<div class="col" tabindex="0" data-tip="${esc(`${label}\n${n} ${unit}`)}"><b>${n || ''}</b><div class="stack" style="height:${(n / top) * 100}%">${n ? '<i class="c2" style="flex-grow:1"></i>' : ''}</div></div>`).join('')}</div>
     <div class="axis">${rows.map(([label]) => `<span>${esc(label)}</span>`).join('')}</div>
-    ${table(['', unit], rows)}`);
+    ${hint ? `<small>${esc(hint)}</small>` : ''}${table(['', unit], rows)}`);
 }
 
 /** Shows a small box with the numbers when you point at, tap or focus a mark. */
