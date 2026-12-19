@@ -21,7 +21,7 @@ const SORT = { NEWEST: 'newest', RATING: 'rating', TITLE: 'title', AUTHOR: 'auth
 const SHELF = { ...STATUS, FAVORITES: 'favorites' };
 export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', AUTHORS: 'authors' };
 const KIND_LABEL = { [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.AUTHORS]: 'Authors' };
-const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' };
+const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' }; // called Spotlight and Wall on the page
 
 const allMonths = Array.from({ length: MONTHS_IN_YEAR }, (_, i) => i + 1);
 const meanRating = (books) => average(books.filter((b) => b.rating !== null).map((b) => b.rating));
@@ -128,28 +128,43 @@ export function library(params) {
 const inOrder = (s) => s.books.toSorted((a, b) => (a.series_no ?? Infinity) - (b.series_no ?? Infinity) || a.title.localeCompare(b.title));
 const isRead = (b) => b.status === STATUS.FINISHED;
 const progress = (s) => { const read = s.books.filter(isRead).length; return s.total ? `${read} of ${s.total} read` : `${read} read`; };
-const meter = (s) => (s.total ? `<span class="meter"><i style="width:${Math.min(100, (s.books.filter(isRead).length / s.total) * 100)}%"></i></span>` : '');
 const score = (books) => { const mean = meanRating(books); return mean === null ? '' : `★ ${mean.toFixed(1)}`; };
 const line = (...words) => words.filter(Boolean).map(esc).join(' · ');
-const fan = (books) => `<span class="fan">${books.slice(0, FAN).map((b) => cover(b)).join('') || '<small>No books in it yet</small>'}</span>`;
+const VOLUMES = 12; // places shown for one series
 
-const seriesCard = (s) => `<a class="set" href="#/series/${s.id}">${fan(inOrder(s))}<span class="info"><strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small>${meter(s)}</span></a>`;
-const authorCard = ({ name, books }) => `<a class="set" href="${esc(link('library', { author: name }))}">${fan(books)}<span class="info"><strong>${esc(name)}</strong><small>${line(plural(books.length, 'book'), score(books))}</small></span></a>`;
-const characterCard = (c) => `<article class="card"><button data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">${c.image_url ? `<span class="cover"><img src="${esc(c.image_url)}" alt="" loading="lazy"></span>` : cover(c.book ?? { title: c.name, authors: [] })}</button>
-  <span class="info"><strong>${esc(c.name)}</strong>${c.book ? `<small>${bookLink(c.book, esc(c.book.title), 'under')}</small><small>${esc(c.book.authors.join(', '))}</small>` : ''}<small class="who">${esc(c.notes)}</small></span></article>`;
-const storyCard = (books) => {
+/** A series as a row of books on a shelf. Books you have not read are pale; the rest of the series are narrow empty places. */
+function volumes(s) {
+  const books = inOrder(s).slice(0, VOLUMES);
+  const missing = Math.max(0, Math.min(s.total ?? 0, VOLUMES) - books.length) || (books.length ? 0 : 1);
+  return `<span class="volumes">${books.map((b) => `<span class="${isRead(b) ? '' : 'unread'}">${cover(b)}</span>`).join('')}${'<i></i>'.repeat(missing)}</span>`;
+}
+const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${volumes(s)}<span class="label"><strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></span></a>`;
+
+const initial = (name) => [...name.trim()][0];
+/** A favorite character as a portrait in an arched frame, or the first letter of the name while there is no picture. */
+const characterCell = (c) => `<article class="person"><button class="arch" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}</button>
+  <strong>${esc(c.name)}</strong>${c.book ? `<small>${bookLink(c.book, esc(c.book.title), 'under')}</small>` : ''}${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</article>`;
+
+/** The same story in several languages: the covers side by side like an open book, with the words on the outside. */
+const storyCell = (books) => {
   const original = books.find((b) => b.original_language)?.original_language;
-  return `<article class="story">${books.map((b) => bookLink(b, `${cover(b)}<span class="info"><strong>${esc(b.title)}</strong><small>${line(b.language)}</small>${b.rating === null ? '' : `<small>★ ${b.rating}</small>`}<small>${lastFinished(b) ? showDay(lastFinished(b)) : STATUS_LABEL[b.status]}</small></span>`)).join('')}${original ? `<small class="origin">First written in ${esc(original)}</small>` : ''}</article>`;
+  const side = (b) => bookLink(b, `${cover(b)}<span><em>${esc(b.language ?? '')}</em><strong>${esc(b.title)}</strong><small>${line(b.rating !== null && `★ ${b.rating}`, lastFinished(b) ? showDay(lastFinished(b)) : STATUS_LABEL[b.status])}</small></span>`);
+  return `<article class="story"><div>${books.map(side).join('')}</div>${original ? `<small>First written in ${esc(original)}</small>` : ''}</article>`;
 };
-const repeatCard = (b) => card(b, `Read ${timesRead(b)} times`, [...b.reads.filter((r) => r.finished_on).map((r) => showDay(r.finished_on)), b.read_before && 'once before this journal'].filter(Boolean).join(' · '));
 
+const repeatCell = (b) => bookLink(b, `<b>${timesRead(b)}×</b>${cover(b)}<span><strong>${esc(b.title)}</strong><small>${esc(b.authors.join(', '))}</small>${b.reads.filter((r) => r.finished_on).map((r) => `<span>${showDay(r.finished_on)}</span>`).join('')}${b.read_before ? '<span>Once before this journal</span>' : ''}</span>`, 'again');
+
+/** One line of the authors list, like the index at the back of a book. */
+const authorCell = ({ name, books }) => `<a class="entry" href="${esc(link('library', { author: name }))}"><strong>${esc(name)}</strong><i></i><small>${score(books)}</small><b>${books.length}</b></a>`;
+
+// `look` is the style of the list in style.css.
 const COLLECTIONS = {
-  [KIND.SERIES]: () => ({ items: state.series, cell: seriesCard, minWidth: 290, rowHeight: 220, none: 'No series yet.' }),
-  [KIND.CHARACTERS]: () => ({ items: state.characters, cell: characterCard, minWidth: 290, rowHeight: 170, none: 'No favorite characters yet.' }),
-  [KIND.LANGUAGES]: () => ({ items: sameStories(state.books), cell: storyCard, minWidth: 400, rowHeight: 210, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
-  [KIND.REPEATS]: () => ({ items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCard, minWidth: 290, rowHeight: 170, none: 'No book read twice yet.' }),
+  [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 360, rowHeight: 185, none: 'No series yet.' }),
+  [KIND.CHARACTERS]: () => ({ look: 'portraits', items: state.characters, cell: characterCell, minWidth: 140, rowHeight: 230, none: 'No favorite characters yet.' }),
+  [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 500, rowHeight: 175, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
+  [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
   [KIND.AUTHORS]: () => ({
-    items: tally(state.books.flatMap((b) => b.authors)).map(([name]) => ({ name, books: state.books.filter((b) => b.authors.includes(name)) })), cell: authorCard, minWidth: 240, rowHeight: 200, none: 'No authors yet.',
+    look: 'index', items: tally(state.books.flatMap((b) => b.authors)).map(([name]) => ({ name, books: state.books.filter((b) => b.authors.includes(name)) })), cell: authorCell, minWidth: 320, rowHeight: 24, none: 'No authors yet.',
   }),
 };
 const kindOf = (params) => (COLLECTIONS[params.get('kind')] ? params.get('kind') : KIND.SERIES);
@@ -168,7 +183,7 @@ export function series(id) {
   const authors = s.authors.length ? s.authors : tally(s.books.flatMap((b) => b.authors)).map(([name]) => name);
   const days = finished.length ? `Read from ${showDay(finished.at(-1).read.started_on ?? finished.at(-1).read.finished_on)} to ${showDay(finished[0].read.finished_on)}` : '';
   return listPage(`${back}<h1>${esc(s.name)}</h1><button class="btn" data-do="edit-series" data-id="${s.id}">Edit</button>`,
-    `<div class="about-set"><span>${line(authors.join(', '), progress(s), score(s.books), s.language, days)}</span>${meter(s)}</div>`);
+    `<p class="about-set">${line(authors.join(', '), progress(s), score(s.books), s.language, days)}</p>`);
 }
 
 // ---------- quotes ----------
@@ -183,7 +198,7 @@ export function quotes(params) {
   const add = '<button class="btn" data-do="edit-quote">Add a quote</button>';
   if (!all.length) return `<div class="page"><div class="top"><h1>Quotes</h1>${add}</div>${empty('No quotes yet.')}</div>`;
   const view = params.get('view') ?? QUOTE_VIEW.ONE;
-  const tools = `<div class="tools">${chip('view', QUOTE_VIEW.ONE, 'One at a time', view === QUOTE_VIEW.ONE)}${chip('view', QUOTE_VIEW.SEVERAL, 'See more at once', view === QUOTE_VIEW.SEVERAL)}</div>`;
+  const tools = `<div class="tools">${chip('view', QUOTE_VIEW.ONE, 'Spotlight', view === QUOTE_VIEW.ONE)}${chip('view', QUOTE_VIEW.SEVERAL, 'Wall', view === QUOTE_VIEW.SEVERAL)}</div>`;
   if (view === QUOTE_VIEW.SEVERAL) return listPage(`<h1>Quotes</h1>${add}`, tools);
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
@@ -193,13 +208,13 @@ export function quotes(params) {
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */
 export function listOf({ page, id, params }) {
-  if (page === 'library') return { items: libraryBooks(params), cell: (b) => card(b), minWidth: 285, rowHeight: 118, none: 'No book found.' };
+  if (page === 'library') return { look: 'shelves', items: libraryBooks(params), cell: (b) => card(b), minWidth: 285, rowHeight: 118, none: 'No book found.' };
   if (page === 'collections') return COLLECTIONS[kindOf(params)]();
   if (page === 'series') {
     const s = state.series.find((x) => x.id === id);
-    return s && { items: inOrder(s), cell: (b) => card(b, b.series_no ? `Book ${b.series_no}` : ''), minWidth: 285, rowHeight: 118, none: 'No books yet. Edit a book to put it in this series.' };
+    return s && { look: 'shelves', items: inOrder(s), cell: (b) => card(b, b.series_no ? `Book ${b.series_no}` : ''), minWidth: 285, rowHeight: 118, none: 'No books yet. Edit a book to put it in this series.' };
   }
-  if (page === 'quotes' && params.get('view') === QUOTE_VIEW.SEVERAL) return { items: state.quotes, cell: quoteCard, minWidth: 330, rowHeight: 215, none: 'No quotes yet.' };
+  if (page === 'quotes' && params.get('view') === QUOTE_VIEW.SEVERAL) return { look: 'wall', items: state.quotes, cell: quoteCard, minWidth: 330, rowHeight: 215, none: 'No quotes yet.' };
   return null;
 }
 
@@ -250,7 +265,7 @@ export function book(id) {
         <ul class="list">${b.reads.map((r) => `<li><button data-do="edit-read" data-id="${b.id}" data-read="${r.id}">${dates(r)}</button></li>`).join('')}</ul><button class="link" data-do="edit-read" data-id="${b.id}">Add dates</button></section>
       ${b.notes ? `<section><h2>Notes</h2><p class="notes">${esc(b.notes)}</p></section>` : ''}
       ${twins.length ? `<section><h2>Also read as</h2><div class="few">${twins.map((x) => card(x, x.language ?? '')).join('')}</div></section>` : ''}
-      ${people.length ? `<section><h2>Favorite characters</h2><div class="few">${people.map(characterCard).join('')}</div></section>` : ''}
+      ${people.length ? `<section><h2>Favorite characters</h2><div class="few portraits">${people.map(characterCell).join('')}</div></section>` : ''}
       <section><h2>Quotes</h2>${b.quotes.map((q) => `<blockquote><p>${esc(q.quote)}</p><footer><small>${line(q.character_name, q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small>${editQuote(q)}</footer></blockquote>`).join('')}<button class="link" data-do="edit-quote" data-book="${b.id}">Add a quote</button></section>
       <section><h2>Photos</h2><div class="photos">${b.photos.map((url) => `<figure><a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="" loading="lazy"></a><button class="icon" data-do="remove-photo" data-id="${b.id}" data-url="${esc(url)}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>
         <label class="link">Add a photo<input type="file" accept="image/*" hidden data-do-change="photo" data-id="${b.id}"></label></section>

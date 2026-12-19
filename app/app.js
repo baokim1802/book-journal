@@ -4,7 +4,7 @@ import * as data from './data.js';
 import { ensureSignedIn } from './login.js';
 import { readNotionExport } from './notion-import.js';
 import * as pages from './pages.js';
-import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sha256Hex } from './rules.js';
+import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
 import { tally, today } from './stats.js';
 import { createClient } from './supa.js';
 import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, plural, select, showDay, splitList, suggestions, toast } from './ui.js';
@@ -21,6 +21,7 @@ const UNAUTHORIZED = 401;
 const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
+const PICKED = 'picked-'; // names of the buttons for favorite characters
 const SWIPE = 50; // pixels
 const PHONE = matchMedia('(max-width: 800px)');
 
@@ -30,7 +31,7 @@ let db;
 
 // ---------- menu and pages ----------
 
-const MENU = [['', 'Reading'], ['library', 'Library'], ['collections', 'Collections'], ['quotes', 'Quotes']];
+const MENU = [['', 'Reading'], ['library', 'Library'], ['collections', 'Collections'], ['quotes', 'Quotes'], ['stats', 'Stats']];
 const PAGES = {
   '': ({ params }) => pages.home(params),
   library: ({ params }) => pages.library(params),
@@ -41,7 +42,7 @@ const PAGES = {
   series: ({ id }) => pages.series(id),
   book: ({ id }) => pages.book(id),
 };
-const MENU_OF = { book: 'library', series: 'collections', stats: '', calendar: '' };
+const MENU_OF = { book: 'library', series: 'collections', calendar: 'stats' };
 
 function where() {
   const [path, query] = location.hash.replace(/^#\/?/, '').split('?');
@@ -56,7 +57,8 @@ function draw() {
   document.title = name;
   document.getElementById('header').hidden = false;
   document.getElementById('name').textContent = name;
-  document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
+  document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a class="${page === 'stats' ? 'phone' : ''}" href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
+  document.getElementById('to-stats').toggleAttribute('aria-current', current === 'stats');
   document.getElementById('offline').hidden = !state.offline;
   $main.innerHTML = (PAGES[place.page] ?? PAGES[''])(place);
   $main.querySelector('.tools [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // the row slides sideways on a phone
@@ -70,7 +72,7 @@ function fillList() {
   const place = where();
   const list = box && pages.listOf(place);
   if (!list) return;
-  const { items, cell, minWidth, rowHeight, none } = list;
+  const { look, items, cell, minWidth, rowHeight, none } = list;
   const fits = (space, least) => Math.max(1, Math.floor((space + CELL_GAP) / (least + CELL_GAP)));
   const columns = fits(box.clientWidth, minWidth);
   const rows = fits(box.clientHeight, rowHeight);
@@ -79,7 +81,7 @@ function fillList() {
   const page = Math.min(Number(place.params.get('p')) || 0, last);
   box.style.setProperty('--columns', columns);
   box.style.setProperty('--rows', rows);
-  box.innerHTML = items.length ? `<div class="cells">${items.slice(page * perPage, (page + 1) * perPage).map(cell).join('')}</div>` : empty(none);
+  box.innerHTML = items.length ? `<div class="cells ${look}">${items.slice(page * perPage, (page + 1) * perPage).map(cell).join('')}</div>` : empty(none);
   document.getElementById('pager').innerHTML = `<small>${last ? `${page * perPage + 1} to ${Math.min(items.length, (page + 1) * perPage)} of ${items.length}` : items.length}</small>${last ? arrow('p', page - 1, 'Page before', page > 0) + arrow('p', page + 1, 'Next page', page < last, true) : ''}`;
 }
 
@@ -164,9 +166,14 @@ function addSheet() {
 
 function finishSheet(book) {
   openSheet('Finished!', form('finish', book.id, `
-    <div class="which">${cover(book)}<h3>${esc(book.title)}</h3></div>
+    <div class="halves"><div><div class="which">${cover(book)}<h3>${esc(book.title)}</h3></div>
     ${field('Finished on', 'day', { type: 'date', value: today(), required: true, attrs: `max="${today()}" ${book.reads[0]?.started_on && !book.reads[0].finished_on ? `min="${book.reads[0].started_on}"` : ''}` })}
-    ${ratingField(book.rating)}${buttons()}`));
+    ${ratingField(book.rating)}
+    <label class="check"><input type="checkbox" name="favorite" ${book.favorite ? 'checked' : ''}> One of my favorite books</label></div><div>
+    ${book.main_characters.length ? `<fieldset class="field"><legend>Favorite characters</legend><div class="row">${book.main_characters.map((name, i) => `<label class="chip"><input type="checkbox" name="${PICKED}${i}" value="${esc(name)}">${esc(name)}</label>`).join('')}</div></fieldset>` : ''}
+    ${field(book.main_characters.length ? 'Someone else' : 'Favorite character', 'character', { attrs: 'autocomplete="off"' })}
+    ${field('A quote to remember', 'quote', { type: 'textarea', attrs: 'class="low"' })}
+    ${field('Who says it', 'character_name', { attrs: 'list="people" autocomplete="off"' })}${suggestions('people', book.main_characters)}</div></div>${buttons()}`));
 }
 
 function editSheet(b) {
@@ -250,7 +257,16 @@ const FORMS = {
   },
   async finish(f, id) {
     await data.setStatus(id, STATUS.FINISHED, f.day);
-    await data.saveRow(TABLE.BOOKS, id, { rating: ratingOrNull(f.rating) });
+    await data.saveRow(TABLE.BOOKS, id, { rating: ratingOrNull(f.rating), favorite: f.favorite === 'on' });
+    await data.refresh(); // when you save again after an error, some characters may be there already
+    const already = state.characters.filter((c) => c.book_id === id).map((c) => c.name);
+    const picked = [...Object.keys(f).filter((k) => k.startsWith(PICKED)).map((k) => f[k]), ...splitList(f.character)];
+    for (const name of picked) {
+      if (already.some((other) => sameText(other, name))) continue;
+      await data.saveRow(TABLE.CHARACTERS, null, { name, book_id: id });
+      already.push(name);
+    }
+    if (f.quote.trim()) await data.saveRow(TABLE.QUOTES, null, { quote: f.quote.trim(), book_id: id, character_name: orNull(f.character_name) });
     toast('Finished! It is on the shelf now.');
   },
   async edit(f, id) {
