@@ -56,7 +56,7 @@ export function home() {
     <section><h2>👓 Reading now</h2>${now.length ? `<div class="now">${now.map((b) => `<article class="panel">
       ${bookLink(b, cover(b, 'small'))}<div>${bookLink(b, `<strong>${esc(b.title)}</strong>`)}<small>${esc(b.authors.join(', '))}</small>
       ${b.reads[0]?.started_on && !b.reads[0].finished_on ? `<small>Day ${daysBetween(b.reads[0].started_on, today())}</small>` : ''}
-      <button class="btn" data-do="finish" data-id="${b.id}">Finished</button></div></article>`).join('')}</div>` : empty('📖', 'Nothing open right now.')}</section>
+      <button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button></div></article>`).join('')}</div>` : empty('📖', 'Nothing open right now.')}</section>
     <div class="two">${goalPanel(finished)}
     ${pick ? `<section class="panel pick">${bookLink(pick, cover(pick, 'small'))}<div><h2>🎲 Next up?</h2>${bookLink(pick, `<strong>${esc(pick.title)}</strong>`)}<small>${esc(pick.authors.join(', '))}</small>
       <div class="row"><button class="btn" data-do="start" data-id="${pick.id}">Start reading</button><button class="btn" data-do="shuffle">Another</button></div></div></section>` : ''}</div>
@@ -167,7 +167,7 @@ export function book(id) {
     <div>
       <h1>${esc(b.title)}</h1>
       <div class="row"><select data-do-change="shelf" data-id="${b.id}" aria-label="Shelf">${SHELVES.map(([v, l]) => `<option value="${v}" ${v === b.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
-        ${b.status === STATUS.READING ? `<button class="btn primary" data-do="finish" data-id="${b.id}">Finished</button>` : ''}
+        ${b.status === STATUS.READING ? `<button class="btn primary" data-do="finish" data-id="${b.id}">Mark as finished</button>` : ''}
         <button class="btn" data-do="heart" data-id="${b.id}" aria-pressed="${b.favorite}" aria-label="Favorite">${b.favorite ? '❤️' : '🤍'}</button>
         <button class="btn" data-do="edit" data-id="${b.id}">Edit</button></div>
       ${lookupPanel(b)}
