@@ -185,7 +185,7 @@ const kindOf = (params) => (COLLECTIONS[params.get('kind')] ? params.get('kind')
 export function collections(params) {
   const kind = kindOf(params);
   const add = { [KIND.SERIES]: ['edit-series', 'Add a series'], [KIND.CHARACTERS]: ['edit-character', 'Add a character'] }[kind];
-  return listPage(`<h1>Collections</h1>${add ? `<button class="btn" data-do="${add[0]}">${add[1]}</button>` : ''}`,
+  return listPage(`<h1>Collections</h1>${add ? `<button class="btn primary" data-do="${add[0]}">${add[1]}</button>` : ''}`,
     `<div class="tools">${Object.entries(KIND_LABEL).map(([id, label]) => chip('kind', id, label, id === kind)).join('')}</div>`);
 }
 
@@ -208,7 +208,7 @@ const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: 
 
 export function quotes(params) {
   const all = state.quotes;
-  const add = '<button class="btn" data-do="edit-quote">Add a quote</button>';
+  const add = '<button class="btn primary" data-do="edit-quote">Add a quote</button>';
   if (!all.length) return `<div class="page"><div class="top"><h1>Quotes</h1>${add}</div>${empty('No quotes yet.')}</div>`;
   const view = params.get('view') ?? QUOTE_VIEW.ONE;
   const several = view === QUOTE_VIEW.SEVERAL;
