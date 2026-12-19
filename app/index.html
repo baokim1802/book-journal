@@ -16,9 +16,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Be+Vietnam+Pro:ital,wght@0,400;0,500;1,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="theme-roses.css">
   <script>
-    // Apply the saved theme before the first paint, so there is no flash.
-    try { var t = localStorage.getItem('book:theme'); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+    // Apply the saved colors and background before the first paint, so there is no flash.
+    try { var t = localStorage.getItem('book:theme'), b = localStorage.getItem('book:background'); if (t) document.documentElement.dataset.theme = t; if (b) document.documentElement.dataset.background = b; } catch (e) {}
   </script>
 </head>
 <body>

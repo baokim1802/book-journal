@@ -5,7 +5,7 @@ import { ensureSignedIn } from './login.js';
 import { readNotionExport } from './notion-import.js';
 import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
-import { pickOfTheDay, tally, today } from './stats.js';
+import { tally, today } from './stats.js';
 import { createClient } from './supa.js';
 import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, picture, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
 import { readZip } from './zip.js';
@@ -13,6 +13,7 @@ import { readZip } from './zip.js';
 const { TABLE, state, bookById } = data;
 const config = window.BOOK_SUPABASE; // written into index.html by scripts/build.js
 const THEME = 'book:theme';
+const SHOWN_BACKGROUND = 'book:background';
 const POLL_MS = 8000;
 const LOOKUPS_AT_ONCE = 2;
 const FAILURES_BEFORE_STOP = 3;
@@ -56,13 +57,23 @@ function where() {
   return { page, id, params: new URLSearchParams(query) };
 }
 
+let shownPage;
+let arrivedAt = 0;
+/** Tells the styles how long ago you came to this page, so what grows or blooms there plays once and does not start again when the page is redrawn. */
+const markArrival = () => document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - performance.now())}ms`);
+
 function draw() {
   const place = where();
+  if (place.page !== shownPage) {
+    shownPage = place.page;
+    arrivedAt = performance.now();
+    document.documentElement.toggleAttribute('data-odd-visit'); // the bars stay on the screen, so only a change starts their animation again
+  }
   const current = MENU_OF[place.page] ?? place.page;
   const name = data.journalName();
   document.title = name;
-  const chosen = data.chosenBackground();
-  document.documentElement.dataset.background = chosen === data.SURPRISE ? pickOfTheDay(Object.values(data.BACKGROUND), today()) : chosen;
+  document.documentElement.dataset.background = data.background();
+  localStorage.setItem(SHOWN_BACKGROUND, data.background()); // index.html puts it on before the journal is open
   document.getElementById('header').hidden = false;
   document.getElementById('name').textContent = name;
   document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a class="${page === 'stats' ? 'phone' : ''}" href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
@@ -84,6 +95,7 @@ function slideTo(index, duration) {
   const forward = index > Number($main.querySelector('.stage').dataset.at) || index === 0 && duration === SLIDE_MS; // by itself it always goes on to the right
   const old = $main.querySelector('.slide:not(.leaving)');
   setParam('i', index);
+  markArrival();
   $main.querySelector(box).outerHTML = html(where().params);
   if (STILL.matches) return;
   const away = forward ? 1 : -1;
@@ -122,6 +134,7 @@ function evenGrid(count, width, height, mostColumns, mostRows) {
 
 /** Puts a page's long list on the screen. A computer shows as many entries as fit, with arrows to the rest; a phone shows all of them. */
 function fillList() {
+  markArrival();
   const box = document.getElementById('results');
   const place = where();
   const list = box && pages.listOf(place);
@@ -428,8 +441,8 @@ async function lookUpAll(queue) {
 // ---------- settings ----------
 
 const THEMES = [['light', 'Pink'], ['dark', 'Evening'], ['', 'Same as the device']];
-const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.SURPRISE, 'Surprise me']];
-const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Surprise me changes every day.</small></fieldset>`;
+const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.ROSES, 'Roses'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.SURPRISE, 'Surprise me']];
+const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Roses decorate the whole app. Surprise me changes every day.</small></fieldset>`;
 const row = (action, label, note = '') => `<li><button data-do="${action}">${label}<small>${note}</small></button></li>`;
 
 function settingsSheet() {

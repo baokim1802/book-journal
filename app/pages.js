@@ -1,7 +1,7 @@
 // The pages. Each one returns its HTML from the journal in memory; app.js handles the taps.
 // Long lists are described by `listOf`, and app.js shows as many entries as fit on the screen.
 import { bars, bookPiles, columns, languageColumns } from './charts.js';
-import { bookById, isLookingUp, reading, state } from './data.js';
+import { BACKGROUND, background, bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
 import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
@@ -34,6 +34,12 @@ const quoteSize = (q) => {
 };
 const listPage = (top, tools = '') => `<div class="page"><div class="top">${top}<span id="pager"></span></div>${tools}<div id="results"></div></div>`;
 
+// ---------- roses ----------
+
+const withRoses = () => background() === BACKGROUND.ROSES;
+/** The long vine on Home and Quotes. Each part is its own picture, so they can appear one after another. */
+const vine = () => (withRoses() ? `<div class="vine"><div>${['stem', 'thin', 'leaves', 'sister', 'rose'].map((part) => `<i class="vine-${part}"></i>`).join('')}</div></div>` : '');
+
 // ---------- home ----------
 
 export function nowPanel(params) {
@@ -47,7 +53,7 @@ export function nowPanel(params) {
   const open = b.reads.find((r) => !r.finished_on);
   const words = [b.authors.join(', '), open && `Day ${daysBetween(open.started_on, today())}`].filter(Boolean).join(' · ');
   const last = books.length - 1;
-  return `<div class="now" data-swipe><div class="stage" data-at="${i}" data-count="${books.length}"><div class="slide">${bookLink(b, volume(b))}
+  return `<div class="now" data-swipe>${vine()}<div class="stage" data-at="${i}" data-count="${books.length}"><div class="slide">${bookLink(b, volume(b))}
     <div class="txt"><small>Reading now</small><h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
       <button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button></div></div></div>
     <div class="foot"><a class="under" href="${link('library', { shelf: STATUS.READING })}">Show all</a>
@@ -149,10 +155,15 @@ const pile = (books, wrap) => `<span class="pile">${books.map((b) => wrap(b, vol
 const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.length ? pile(inOrder(s).slice(0, VOLUMES), (b, html) => `<span class="${isRead(b) ? '' : 'unread'}">${html}</span>`) : '<span class="pile"><i></i></span>'}
   <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
-const FLOWERS = 16; // the pictures flower-1.webp to flower-16.webp
+const FLOWERS = 16; // pictures in each set: flower-1.webp to flower-16.webp, and rose-1.webp to rose-16.webp
 const MONTH_FLOWERS = [3, 8, 13, 2, 7, 12, 1, 6, 11, 16, 5, 10]; // the flower on each month's books, January first
 const ROOM_BESIDE = 6; // with more years than this there is no room for flowers between them
-const flowerPicture = (number) => picture(`flower-${number}.webp`);
+const flowerPicture = (number) => picture(`${withRoses() ? 'rose' : 'flower'}-${number}.webp`);
+/** The flower of a month. Roses are numbered like the months, and a month without books has a closed bud instead. */
+const monthFlower = (month, hasBooks) => {
+  if (!withRoses()) return flowerPicture(MONTH_FLOWERS[month - 1]);
+  return hasBooks ? flowerPicture(month) : picture(`rose-bud-${month}.webp`);
+};
 const CUTS = 5; // the shapes a picture is cut in (.cut0 to .cut4 in style.css)
 /** A favorite character next to a pressed flower. A picture is cut out by hand and the flower lies over it. A click shows the book instead of the flower, with your notes. */
 const characterCell = (c) => {
@@ -229,7 +240,7 @@ export function quotes(params) {
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
   return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
-    <div class="big-quote" data-swipe>${arrow('i', i - 1, 'Quote before', i > 0)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
+    <div class="big-quote" data-swipe>${vine()}${arrow('i', i - 1, 'Quote before', i > 0)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
 }
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */
@@ -326,14 +337,17 @@ export function stats(params) {
     const flower = (n) => flowerPicture(((i * 3 + n) % FLOWERS) + 1);
     return { label: String(y), name: String(y), flower: flower(0), beside: shown.length > ROOM_BESIDE ? [] : [flower(6), flower(10), flower(13)], reads: readsInYear(finished, y) };
   });
-  const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), flower: flowerPicture(MONTH_FLOWERS[m - 1]), toCome: year === yearOf(today()) && m > monthOf(today()), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
+  const byMonth = allMonths.map((m) => {
+    const finishedThen = reads.filter(({ read }) => monthOf(read.finished_on) === m);
+    return { label: monthName(m, 'narrow'), name: monthName(m), flower: monthFlower(m, finishedThen.length > 0), toCome: year === yearOf(today()) && m > monthOf(today()), reads: finishedThen };
+  });
   const pages = withPages.reduce((n, { book: b }) => n + b.pages, 0);
   const views = {
     [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${languageCounts(reads)}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days for a typical book')}
         ${pages ? tile(pages.toLocaleString('en-US'), `pages, from the ${withPages.length} with a page count`) : ''}</div>
       ${year ? bookPiles(`Finished each month of ${year}`, byMonth) : languageColumns('Finished each year', perYear)}`,
     [STATS_VIEW.BEST]: () => (rated.length ? `<figure class="chart"><figcaption>Your top ${Math.min(TOP, rated.length)}</figcaption><ol class="best">${rated.toSorted(SORTERS[SORT.RATING]).slice(0, TOP).map((b, i) => `<li>${bookLink(b, `${volume(b)}<b class="n">${i + 1}</b><span><strong>${esc(b.title)}</strong><small>★ ${b.rating}</small></span>`)}</li>`).join('')}</ol></figure>
-      ${columns('All your ratings', Array.from({ length: MAX_RATING }, (_, i) => [String(i + 1), ratings.find(([r]) => r === i + 1)?.[1] ?? 0]), { hint: '7 also counts 7.25, 7.5 and 7.75.' })}` : empty('No ratings yet.')),
+      ${columns('All Ratings', Array.from({ length: MAX_RATING }, (_, i) => [String(i + 1), ratings.find(([r]) => r === i + 1)?.[1] ?? 0]), { hint: '7 also counts 7.25, 7.5 and 7.75.' })}` : empty('No ratings yet.')),
     [STATS_VIEW.TASTE]: () => `${bars('Top genres', tally(books.flatMap((b) => b.genres)).slice(0, TOP), { href: (genre) => link('library', { genre }) })}
       ${bars('Top authors', tally(books.flatMap((b) => b.authors)).slice(0, TOP), { href: (author) => link('library', { author }) })}
       ${bars('Format', tally(books.map((b) => b.format).filter(Boolean)))}` || empty('No genres or authors yet.'),
@@ -341,8 +355,8 @@ export function stats(params) {
   const view = views[params.get('show')] ? params.get('show') : STATS_VIEW.TIME;
   const label = { [STATS_VIEW.TIME]: year ? 'Month by month' : 'Year by year', [STATS_VIEW.BEST]: 'Best books', [STATS_VIEW.TASTE]: 'Genres and authors' };
   const at = years.indexOf(year);
-  return `<div class="page stats"><div class="top"><h1>${year ?? 'All my years'}</h1>
-      ${year ? arrow('year', years[at + 1] ?? '', 'Year before', at < years.length - 1) + arrow('year', years[at - 1] ?? '', 'Next year', at > 0, true) : ''}${chip('year', year ? ALL_YEARS : years[0], 'All years', !year)}<i></i>
+  return `<div class="page stats"><div class="top"><h1>${year ?? 'All Years'}</h1>
+      ${year ? arrow('year', years[at + 1] ?? '', 'Year before', at < years.length - 1) + arrow('year', years[at - 1] ?? '', 'Next year', at > 0, true) : ''}${chip('year', year ? ALL_YEARS : years[0], 'All Years', !year)}<i></i>
       ${year ? `<button class="btn" data-do="goal" data-id="${year}">${goal ? 'Change the goal' : 'Set a goal'}</button>` : ''}<a class="btn" href="#/calendar">Calendar</a></div>
     <div class="tools">${Object.entries(label).map(([id, text]) => chip('show', id, text, id === view)).join('')}</div>
     <div class="charts ${view}">${views[view]()}</div></div>`;

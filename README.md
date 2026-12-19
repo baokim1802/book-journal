@@ -9,7 +9,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 - **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, and authors
 - **Quotes:** one at a time, turning by itself, or several together with **All quotes**, each with a link to its book. Quotes from the book you finished last come first
 - **Stats and calendar:** ratings, genres, authors, a yearly goal, and which days you were reading
-- **Settings:** the name of your journal, pink or evening colors, a background for Home and Quotes (window light, pressed flowers, water drop, watercolor, silk, open book, or a surprise each day), import, backup and Shortcut keys
+- **Settings:** the name of your journal, pink or evening colors, a background for Home and Quotes (window light, roses, pressed flowers, water drop, watercolor, silk, open book, or a surprise each day; roses decorate the whole app, and in Stats a month without books shows a closed bud), import, backup and Shortcut keys
 - **iPhone Shortcuts:** add a book, or move it to Reading or Finished, without opening the app
 - **Import from Notion**, a backup file, and an offline copy to look things up without internet
 
