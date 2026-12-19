@@ -145,12 +145,12 @@ const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.leng
   <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
 const initial = (name) => [...name.trim()][0];
-/** A favorite character as a thick card that flips: the character in front, the book behind. Characters of one book have the same color. */
+/** A favorite character on a torn page that flips: the character in front, the book behind. Characters of one book have the same color. */
 const characterCell = (c) => {
   const { book } = c;
   const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
-  return `<article class="person" data-do="flip"><div class="flip ${shadeOf(book?.title ?? c.name)}">
-    <div class="face">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div>
+  return `<article class="person" data-do="flip"><div class="flip">
+    <div class="face"><div class="print ${shadeOf(book?.title ?? c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div></div>
     <div class="face behind"><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, cover(book))}${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
       <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></article>`;
 };
