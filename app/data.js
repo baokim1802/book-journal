@@ -1,5 +1,5 @@
 // Your journal in memory, and every change to it. A copy stays on this device so the app opens offline.
-import { API_FUNCTION, IMAGE_BUCKET, LOOKUP, STATUS } from './rules.js';
+import { API_FUNCTION, IMAGE_BUCKET, MAX_IMAGE_BYTES, LOOKUP, STATUS } from './rules.js';
 import { today } from './stats.js';
 
 const COPY = 'book:data';
@@ -100,9 +100,27 @@ export async function lookUp(bookId) {
 /** Copies a picture from the web into your account and makes it the cover. */
 export const coverFromLink = (bookId, coverUrl) => db.invoke(API_FUNCTION, { bookId, coverUrl });
 
+const GIF = { type: 'image/gif', ext: 'gif' };
+const WEBP = { type: 'image/webp', ext: 'webp' };
+const HEADER_BYTES = 21;
+const WEBP_FLAGS_AT = 20; // the place in a WebP file that says whether it moves
+const WEBP_MOVES = 0x02;
+const BYTES_PER_MB = 1024 * 1024;
+
+/** The kind of a moving picture, or null for a still one. Read from the file itself, because its name can be wrong. */
+async function movingKind(file) {
+  const bytes = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer());
+  const text = String.fromCharCode(...bytes);
+  if (text.startsWith('GIF8')) return GIF;
+  return text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X' && bytes[WEBP_FLAGS_AT] & WEBP_MOVES ? WEBP : null;
+}
+
+/** Saves a picture in your account. Photos are made smaller; moving pictures are saved as they are, because making them smaller would stop them. */
 export async function uploadImage(file) {
-  const picture = await smallerPicture(file);
-  return db.upload(IMAGE_BUCKET, `${db.user.id}/${crypto.randomUUID()}.jpg`, picture);
+  const moving = await movingKind(file);
+  if (moving && file.size > MAX_IMAGE_BYTES) throw new Error(`This moving picture is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. Choose one of ${MAX_IMAGE_BYTES / BYTES_PER_MB} MB or less.`);
+  const picture = moving ? new Blob([file], { type: moving.type }) : await smallerPicture(file);
+  return db.upload(IMAGE_BUCKET, `${db.user.id}/${crypto.randomUUID()}.${moving ? moving.ext : 'jpg'}`, picture);
 }
 
 /** Deletes pictures that are stored in your account. Links to other websites are left alone. */

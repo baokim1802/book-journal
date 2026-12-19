@@ -4,7 +4,7 @@ import { bars, columns, languageColumns } from './charts.js';
 import { bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
-import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, plain, plural, showDay, volume } from './ui.js';
+import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, plain, plural, shadeOf, showDay, volume } from './ui.js';
 
 const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
 const TOP = 5;
@@ -47,11 +47,11 @@ export function nowPanel(params) {
   const open = b.reads.find((r) => !r.finished_on);
   const words = [b.authors.join(', '), open && `Day ${daysBetween(open.started_on, today())}`].filter(Boolean).join(' · ');
   const last = books.length - 1;
-  return `<div class="now" data-swipe>${bookLink(b, cover(b))}
-    <div class="txt"><div class="head"><small>Reading now</small><a class="under" href="${link('library', { shelf: STATUS.READING })}">Show all</a></div>
-      <h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
-      <div class="foot"><button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button>
-        ${last ? `<span class="turn">${jump('i', 0, 'Newest book', i > 0)}${arrow('i', i - 1, 'Newer book', i > 0)}<small>${i + 1} of ${books.length}</small>${arrow('i', i + 1, 'Older book', i < last, true)}${jump('i', last, 'Oldest book', i < last, true)}</span>` : ''}</div></div></div>`;
+  return `<div class="now" data-swipe><div class="stage"><div class="slide">${bookLink(b, volume(b))}
+    <div class="txt"><small>Reading now</small><h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
+      <button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button></div></div></div>
+    <div class="foot"><a class="under" href="${link('library', { shelf: STATUS.READING })}">Show all</a>
+      ${last ? `<span class="turn">${jump('i', 0, 'Newest book', i > 0)}${arrow('i', i - 1, 'Newer book', i > 0)}<small>${i + 1} of ${books.length}</small>${arrow('i', i + 1, 'Older book', i < last, true)}${jump('i', last, 'Oldest book', i < last, true)}</span>` : ''}</div></div>`;
 }
 
 function yearPanel(params, finished) {
@@ -145,9 +145,18 @@ const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.leng
   <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
 const initial = (name) => [...name.trim()][0];
-/** A favorite character as a portrait in an arched frame, or the first letter of the name while there is no picture. */
-const characterCell = (c) => `<article class="person"><button class="arch" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}</button>
-  <strong>${esc(c.name)}</strong>${c.book ? `<small>${bookLink(c.book, esc(c.book.title), 'under')}</small>` : ''}${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</article>`;
+/** A favorite character as a thick card that flips: the character in front, the book behind. Characters of one book have the same color. */
+const characterCell = (c) => {
+  const { book } = c;
+  const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
+  return `<article class="person" data-do="flip"><div class="flip ${shadeOf(book?.title ?? c.name)}">
+    <div class="face">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div>
+    <div class="face behind"><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, cover(book))}${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
+      <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></article>`;
+};
+const readOn = (book) => (book && (lastFinished(book) || book.reads[0]?.started_on)) || '';
+/** The book you read last comes first, and characters of the same book stay together. */
+const byReading = (a, b) => readOn(b.book).localeCompare(readOn(a.book)) || (a.book?.title ?? '').localeCompare(b.book?.title ?? '', 'vi') || a.name.localeCompare(b.name, 'vi');
 
 /** The same story in two or more languages: a pile of the books, and a line for each language next to it. */
 const storyCell = (books) => {
@@ -164,7 +173,7 @@ const authorCell = ({ name, books }) => `<a class="entry" href="${esc(link('libr
 // `look` is the style of the list in style.css.
 const COLLECTIONS = {
   [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 290, rowHeight: 190, none: 'No series yet.' }),
-  [KIND.CHARACTERS]: () => ({ look: 'portraits', items: state.characters, cell: characterCell, minWidth: 140, rowHeight: 190, spread: true, none: 'No favorite characters yet.' }),
+  [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 140, rowHeight: 190, spread: true, none: 'No favorite characters yet.' }),
   [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
   [KIND.AUTHORS]: () => ({
@@ -268,7 +277,7 @@ export function book(id) {
         <ul class="list">${b.reads.map((r) => `<li><button data-do="edit-read" data-id="${b.id}" data-read="${r.id}">${dates(r)}</button></li>`).join('')}</ul><button class="link" data-do="edit-read" data-id="${b.id}">Add dates</button></section>
       ${b.notes ? `<section><h2>Notes</h2><p class="notes">${esc(b.notes)}</p></section>` : ''}
       ${twins.length ? `<section><h2>Also read as</h2><div class="few">${twins.map((x) => card(x, x.language ?? '')).join('')}</div></section>` : ''}
-      ${people.length ? `<section><h2>Favorite characters</h2><div class="few portraits">${people.map(characterCell).join('')}</div></section>` : ''}
+      ${people.length ? `<section><h2>Favorite characters</h2><div class="few people">${people.map(characterCell).join('')}</div></section>` : ''}
       <section><h2>Quotes</h2>${b.quotes.map((q) => `<blockquote><p>${esc(q.quote)}</p><footer><small>${line(q.character_name, q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small>${editQuote(q)}</footer></blockquote>`).join('')}<button class="link" data-do="edit-quote" data-book="${b.id}">Add a quote</button></section>
       <section><h2>Photos</h2><div class="photos">${b.photos.map((url) => `<figure><a href="${esc(url)}" target="_blank" rel="noopener"><img src="${esc(url)}" alt="" loading="lazy"></a><button class="icon" data-do="remove-photo" data-id="${b.id}" data-url="${esc(url)}" aria-label="Remove photo">✕</button></figure>`).join('')}</div>
         <label class="link">Add a photo<input type="file" accept="image/*" hidden data-do-change="photo" data-id="${b.id}"></label></section>

@@ -43,11 +43,12 @@ export function ask(question, yes) {
 
 const SHADES = 6;
 /** A cover picture, or a drawn cover with the title while there is none. */
-const shadeOf = (book) => `shade${[...book.title].reduce((n, c) => n + c.codePointAt(0), 0) % SHADES}`;
+/** One of the drawn cover colors, always the same one for the same text. */
+export const shadeOf = (text) => `shade${[...text].reduce((n, c) => n + c.codePointAt(0), 0) % SHADES}`;
 const picture = (book) => `<img src="${esc(book.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
-export const cover = (book) => (book.cover_url ? `<span class="cover">${picture(book)}</span>` : `<span class="cover drawn ${shadeOf(book)}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`);
+export const cover = (book) => (book.cover_url ? `<span class="cover">${picture(book)}</span>` : `<span class="cover drawn ${shadeOf(book.title)}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`);
 /** A book turned a little to the side, so you see its cover and its spine. */
-export const volume = (book) => `<span class="vol">${cover(book)}<span class="spine ${shadeOf(book)}">${book.cover_url ? picture(book) : ''}</span></span>`;
+export const volume = (book) => `<span class="vol">${cover(book)}<span class="spine ${shadeOf(book.title)}">${book.cover_url ? picture(book) : ''}</span></span>`;
 
 export const bookLink = (book, inner, cls = '') => `<a class="${cls}" href="#/book/${book.id}">${inner}</a>`;
 

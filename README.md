@@ -106,4 +106,6 @@ tests/                    tests, and a local stand-in for Supabase
 ```
 
 Good to know: Supabase pauses a free project after a week without activity; press **Restore** in its dashboard and nothing is lost.
+Moving pictures (GIF, animated WebP) keep moving and can be up to 5 MB.
+
 Covers and photos can be opened by anyone who has their exact, unguessable link.

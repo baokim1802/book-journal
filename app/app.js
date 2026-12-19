@@ -22,7 +22,9 @@ const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
 const PICKED = 'picked-'; // names of the buttons for favorite characters
-const TURN_MS = 6000; // how long Home shows one of the books you are reading
+const TURN_MS = 10000; // how long Home shows one of the books you are reading
+const SLIDE_MS = 1600; // how long the change to the next book takes
+const SLIDE_FAST_MS = 700; // when you press a button
 const CAN_HOVER = matchMedia('(hover: hover)');
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 const SWIPE = 50; // pixels
@@ -70,6 +72,22 @@ function draw() {
   turnByItself();
 }
 
+/** Changes the book on Home: the old one slides out at one side while the new one comes in from the other. */
+function slideTo(index, duration) {
+  const forward = index > (Number(where().params.get('i')) || 0) || index === 0 && duration === SLIDE_MS; // by itself it always goes on to the right
+  const old = $main.querySelector('.slide:not(.leaving)');
+  setParam('i', index);
+  $main.querySelector('.now').outerHTML = pages.nowPanel(where().params);
+  if (STILL.matches) return;
+  const away = forward ? 1 : -1;
+  const move = (el, from, to) => el.animate([{ transform: `translateX(${from * 115}%)` }, { transform: `translateX(${to * 115}%)` }], { duration, easing: 'cubic-bezier(.6, 0, .2, 1)' });
+  move($main.querySelector('.slide'), away, 0);
+  old.classList.add('leaving');
+  old.inert = true;
+  $main.querySelector('.stage').append(old);
+  move(old, 0, -away).onfinish = () => old.remove();
+}
+
 let turnTimer;
 /** On Home, goes slowly through the books you are reading. It waits while you point at the card or have a pop-up open. */
 function turnByItself() {
@@ -78,8 +96,7 @@ function turnByItself() {
   turnTimer = setTimeout(() => {
     const busy = $main.querySelector('.now :focus-visible') || (CAN_HOVER.matches && $main.querySelector('.now:hover'));
     if (!busy && canRedraw()) {
-      setParam('i', ((Number(where().params.get('i')) || 0) + 1) % data.reading().length);
-      $main.querySelector('.now').outerHTML = pages.nowPanel(where().params);
+      slideTo(((Number(where().params.get('i')) || 0) + 1) % data.reading().length, SLIDE_MS);
     }
     turnByItself();
   }, TURN_MS);
@@ -472,9 +489,21 @@ const ACTIONS = {
   back: () => (cameFrom ? history.back() : location.replace('#/library')),
   set(el) {
     const { name, value, way } = el.dataset;
-    setParam(name, value);
-    draw();
+    if (el.closest('.now')) {
+      slideTo(Number(value), SLIDE_FAST_MS);
+      turnByItself();
+    } else {
+      setParam(name, value);
+      draw();
+    }
     $main.querySelector(way ? `[data-name="${name}"][data-way="${way}"]` : `[data-name="${name}"][aria-pressed="true"]`)?.focus(); // so the keyboard stays where it was
+  },
+  /** On a touch screen a tap flips the card; with a mouse, pointing at it does (style.css). */
+  flip(el) {
+    if (CAN_HOVER.matches) return;
+    const turned = el.classList.contains('turned');
+    $main.querySelectorAll('.turned').forEach((x) => x.classList.remove('turned'));
+    el.classList.toggle('turned', !turned);
   },
   settings: settingsSheet,
   'fill-sheet': fillSheet,
