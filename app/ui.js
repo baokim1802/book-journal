@@ -61,7 +61,7 @@ function whenRead(book) {
 }
 
 /** A book with its details next to the cover. `note` is an extra first line; `when` replaces the reading date. */
-export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${cover(book)}<span class="info">
+export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${volume(book)}<span class="info">
   ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}</strong><small>${esc(book.authors.join(', '))}</small>
   <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}<span>${esc(when)}</span></small>
   <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, 'card');
