@@ -43,11 +43,11 @@ export function ask(question, yes) {
 
 const SHADES = 6;
 /** A cover picture, or a drawn cover with the title while there is none. */
-export function cover(book) {
-  if (book.cover_url) return `<span class="cover"><img src="${esc(book.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer"></span>`;
-  const shade = [...book.title].reduce((n, c) => n + c.codePointAt(0), 0) % SHADES;
-  return `<span class="cover drawn shade${shade}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`;
-}
+const shadeOf = (book) => `shade${[...book.title].reduce((n, c) => n + c.codePointAt(0), 0) % SHADES}`;
+const picture = (book) => `<img src="${esc(book.cover_url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`;
+export const cover = (book) => (book.cover_url ? `<span class="cover">${picture(book)}</span>` : `<span class="cover drawn ${shadeOf(book)}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`);
+/** A book turned a little to the side, so you see its cover and its spine. */
+export const volume = (book) => `<span class="vol">${cover(book)}<span class="spine ${shadeOf(book)}">${book.cover_url ? picture(book) : ''}</span></span>`;
 
 export const bookLink = (book, inner, cls = '') => `<a class="${cls}" href="#/book/${book.id}">${inner}</a>`;
 
@@ -66,9 +66,12 @@ export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `
   <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}${book.favorite ? '<b title="Favorite">♥</b>' : ''}<span>${esc(when)}</span></small>
   <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, 'card');
 
-const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6' };
+const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6', FIRST: 'M8 2 2 8l6 6M14 2 8 8l6 6', LAST: 'm2 2 6 6-6 6m6-12 6 6-6 6' };
 /** A round < or > button that sets `name` in the address to `value`. */
-export const arrow = (name, value, label, enabled = true, next = false) => `<button class="arrow" data-do="set" data-way="${next ? 'next' : 'back'}" data-name="${name}" data-value="${value}" aria-label="${label}" ${enabled ? '' : 'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${next ? ARROW.ON : ARROW.BACK}"/></svg></button>`;
+const turnButton = (way, path, name, value, label, enabled) => `<button class="arrow" data-do="set" data-way="${way}" data-name="${name}" data-value="${value}" aria-label="${label}" title="${label}" ${enabled ? '' : 'disabled'}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
+export const arrow = (name, value, label, enabled = true, next = false) => turnButton(next ? 'next' : 'back', next ? ARROW.ON : ARROW.BACK, name, value, label, enabled);
+/** << and >>, to the first or the last one. */
+export const jump = (name, value, label, enabled, last = false) => turnButton(last ? 'last' : 'first', last ? ARROW.LAST : ARROW.FIRST, name, value, label, enabled);
 
 export const empty = (text) => `<p class="empty">${text}</p>`;
 

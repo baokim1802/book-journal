@@ -4,13 +4,12 @@ import { bars, columns, languageColumns } from './charts.js';
 import { bookById, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
-import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, link, monthName, plain, plural, showDay } from './ui.js';
+import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, plain, plural, showDay, volume } from './ui.js';
 
 const FAVORITE_RATING = 9;
 const TOP = 5;
 const BEST = 4;
 const ON_THE_SHELF = 24; // more than fits on one line; the rest is cut off
-const FAN = 4; // covers on a collection card
 const YEARS_ON_CHART = 8;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const SHELF_HEIGHTS = [92, 100, 88, 97, 91, 99, 94]; // percent, so the books don't all have the same height
@@ -35,9 +34,9 @@ const quoteSize = (q) => {
 };
 const listPage = (top, tools = '') => `<div class="page"><div class="top">${top}<span id="pager"></span></div>${tools}<div id="results"></div></div>`;
 
-// ---------- reading now ----------
+// ---------- home ----------
 
-function nowPanel(params) {
+export function nowPanel(params) {
   const books = reading();
   if (!books.length) {
     const pick = state.books.some((b) => b.status === STATUS.TBR);
@@ -47,9 +46,12 @@ function nowPanel(params) {
   const b = books[i];
   const open = b.reads.find((r) => !r.finished_on);
   const words = [b.authors.join(', '), open && `Day ${daysBetween(open.started_on, today())}`].filter(Boolean).join(' · ');
-  return `<div class="now" data-swipe>${arrow('i', i - 1, 'Newer book', i > 0)}${bookLink(b, cover(b))}
-    <div class="txt"><small>Reading now, ${i + 1} of ${books.length}</small><h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
-    <button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button></div>${arrow('i', i + 1, 'Older book', i < books.length - 1, true)}</div>`;
+  const last = books.length - 1;
+  return `<div class="now" data-swipe>${bookLink(b, cover(b))}
+    <div class="txt"><div class="head"><small>Reading now</small><a class="under" href="${link('library', { shelf: STATUS.READING })}">Show all</a></div>
+      <h2>${bookLink(b, esc(b.title))}</h2><small>${isLookingUp(b) ? 'Looking up the details…' : esc(words)}</small>
+      <div class="foot"><button class="btn" data-do="finish" data-id="${b.id}">Mark as finished</button>
+        ${last ? `<span class="turn">${jump('i', 0, 'Newest book', i > 0)}${arrow('i', i - 1, 'Newer book', i > 0)}<small>${i + 1} of ${books.length}</small>${arrow('i', i + 1, 'Older book', i < last, true)}${jump('i', last, 'Oldest book', i < last, true)}</span>` : ''}</div></div></div>`;
 }
 
 function yearPanel(params, finished) {
@@ -82,7 +84,7 @@ export function home(params) {
   const quote = pickOfTheDay(short.length ? short : state.quotes, today());
   const latest = [...new Set(finished.map((r) => r.book))].slice(0, ON_THE_SHELF);
   return `<div class="home"><section class="hero ${quote ? '' : 'alone'}">${quote ? `<a class="say" href="${link('quotes', { i: state.quotes.indexOf(quote) })}"><p class="${quoteSize(quote)}">${esc(quote.quote)}</p><small>${esc([quote.character_name, quote.book?.title].filter(Boolean).join(', '))}</small></a>` : ''}${nowPanel(params)}</section>
-    <section><div class="shelf" aria-label="Latest finished books">${latest.map((b, i) => `<a href="#/book/${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)}" style="--tall:${SHELF_HEIGHTS[i % SHELF_HEIGHTS.length]}">${cover(b)}</a>`).join('')}</div><div class="ledge"></div></section>
+    <section><div class="shelf" aria-label="Latest finished books">${latest.map((b, i) => `<a href="#/book/${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)}" style="--tall:${SHELF_HEIGHTS[i % SHELF_HEIGHTS.length]}">${cover(b)}</a>`).join('')}</div></section>
     ${yearPanel(params, finished)}</div>`;
 }
 
@@ -130,38 +132,36 @@ const isRead = (b) => b.status === STATUS.FINISHED;
 const progress = (s) => { const read = s.books.filter(isRead).length; return s.total ? `${read} of ${s.total} read` : `${read} read`; };
 const score = (books) => { const mean = meanRating(books); return mean === null ? '' : `★ ${mean.toFixed(1)}`; };
 const line = (...words) => words.filter(Boolean).map(esc).join(' · ');
-const VOLUMES = 12; // places shown for one series
+const VOLUMES = 12; // books shown for one series
 
-/** A series as a row of books on a shelf. Books you have not read are pale; the rest of the series are narrow empty places. */
-function volumes(s) {
-  const books = inOrder(s).slice(0, VOLUMES);
-  const missing = Math.max(0, Math.min(s.total ?? 0, VOLUMES) - books.length) || (books.length ? 0 : 1);
-  return `<span class="volumes">${books.map((b) => `<span class="${isRead(b) ? '' : 'unread'}">${cover(b)}</span>`).join('')}${'<i></i>'.repeat(missing)}</span>`;
-}
-const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${volumes(s)}<span class="label"><strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></span></a>`;
+/** Books standing close together, each turned a little. `wrap` puts a book's HTML in a link or a span. */
+const pile = (books, wrap) => `<span class="pile">${books.map((b) => wrap(b, volume(b))).join('')}</span>`;
+/** A series as a pile of books. Books you have not read are pale; a series without books is an empty outline. */
+const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.length ? pile(inOrder(s).slice(0, VOLUMES), (b, html) => `<span class="${isRead(b) ? '' : 'unread'}">${html}</span>`) : '<span class="pile"><i></i></span>'}
+  <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
 const initial = (name) => [...name.trim()][0];
 /** A favorite character as a portrait in an arched frame, or the first letter of the name while there is no picture. */
 const characterCell = (c) => `<article class="person"><button class="arch" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}</button>
   <strong>${esc(c.name)}</strong>${c.book ? `<small>${bookLink(c.book, esc(c.book.title), 'under')}</small>` : ''}${c.notes ? `<small>${esc(c.notes)}</small>` : ''}</article>`;
 
-/** The same story in several languages: the covers side by side like an open book, with the words on the outside. */
+/** The same story in two or more languages: a pile of the books, and a line for each language next to it. */
 const storyCell = (books) => {
   const original = books.find((b) => b.original_language)?.original_language;
-  const side = (b) => bookLink(b, `${cover(b)}<span><em>${esc(b.language ?? '')}</em><strong>${esc(b.title)}</strong><small>${line(b.rating !== null && `★ ${b.rating}`, lastFinished(b) ? showDay(lastFinished(b)) : STATUS_LABEL[b.status])}</small></span>`);
-  return `<article class="story"><div>${books.map(side).join('')}</div>${original ? `<small>First written in ${esc(original)}</small>` : ''}</article>`;
+  const words = (b) => bookLink(b, `<strong>${esc(b.title)}</strong><small>${b.language ? `<em>${esc(b.language)}</em> ` : ''}${line(b.rating !== null && `★ ${b.rating}`, lastFinished(b) ? showDay(lastFinished(b)) : STATUS_LABEL[b.status])}</small>`);
+  return `<article class="story">${pile(books, bookLink)}<div>${books.map(words).join('')}${original ? `<small>First written in ${esc(original)}</small>` : ''}</div></article>`;
 };
 
-const repeatCell = (b) => bookLink(b, `<b>${timesRead(b)}×</b>${cover(b)}<span><strong>${esc(b.title)}</strong><small>${esc(b.authors.join(', '))}</small>${b.reads.filter((r) => r.finished_on).map((r) => `<span>${showDay(r.finished_on)}</span>`).join('')}${b.read_before ? '<span>Once before this journal</span>' : ''}</span>`, 'again');
+const repeatCell = (b) => bookLink(b, `<b>${timesRead(b)}×</b>${volume(b)}<span><strong>${esc(b.title)}</strong><small>${esc(b.authors.join(', '))}</small>${b.reads.filter((r) => r.finished_on).map((r) => `<span>${showDay(r.finished_on)}</span>`).join('')}${b.read_before ? '<span>Once before this journal</span>' : ''}</span>`, 'again');
 
 /** One line of the authors list, like the index at the back of a book. */
 const authorCell = ({ name, books }) => `<a class="entry" href="${esc(link('library', { author: name }))}"><strong>${esc(name)}</strong><i></i><small>${score(books)}</small><b>${books.length}</b></a>`;
 
 // `look` is the style of the list in style.css.
 const COLLECTIONS = {
-  [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 360, rowHeight: 185, none: 'No series yet.' }),
-  [KIND.CHARACTERS]: () => ({ look: 'portraits', items: state.characters, cell: characterCell, minWidth: 140, rowHeight: 230, none: 'No favorite characters yet.' }),
-  [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 500, rowHeight: 175, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
+  [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 290, rowHeight: 190, none: 'No series yet.' }),
+  [KIND.CHARACTERS]: () => ({ look: 'portraits', items: state.characters, cell: characterCell, minWidth: 140, rowHeight: 190, spread: true, none: 'No favorite characters yet.' }),
+  [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
   [KIND.AUTHORS]: () => ({
     look: 'index', items: tally(state.books.flatMap((b) => b.authors)).map(([name]) => ({ name, books: state.books.filter((b) => b.authors.includes(name)) })), cell: authorCell, minWidth: 320, rowHeight: 24, none: 'No authors yet.',

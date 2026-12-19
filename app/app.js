@@ -22,6 +22,9 @@ const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
 const PICKED = 'picked-'; // names of the buttons for favorite characters
+const TURN_MS = 6000; // how long Home shows one of the books you are reading
+const CAN_HOVER = matchMedia('(hover: hover)');
+const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 const SWIPE = 50; // pixels
 const PHONE = matchMedia('(max-width: 800px)');
 
@@ -31,7 +34,7 @@ let db;
 
 // ---------- menu and pages ----------
 
-const MENU = [['', 'Reading'], ['library', 'Library'], ['collections', 'Collections'], ['quotes', 'Quotes'], ['stats', 'Stats']];
+const MENU = [['', 'Home'], ['library', 'Library'], ['collections', 'Collections'], ['quotes', 'Quotes'], ['stats', 'Stats']];
 const PAGES = {
   '': ({ params }) => pages.home(params),
   library: ({ params }) => pages.library(params),
@@ -64,6 +67,32 @@ function draw() {
   $main.querySelector('.tools [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' }); // the row slides sideways on a phone
   fillList();
   watchLookups();
+  turnByItself();
+}
+
+let turnTimer;
+/** On Home, goes slowly through the books you are reading. It waits while you point at the card or have a pop-up open. */
+function turnByItself() {
+  clearTimeout(turnTimer);
+  if (STILL.matches || !$main.querySelector('.now .turn')) return;
+  turnTimer = setTimeout(() => {
+    const busy = $main.querySelector('.now :focus-visible') || (CAN_HOVER.matches && $main.querySelector('.now:hover'));
+    if (!busy && canRedraw()) {
+      setParam('i', ((Number(where().params.get('i')) || 0) + 1) % data.reading().length);
+      $main.querySelector('.now').outerHTML = pages.nowPanel(where().params);
+    }
+    turnByItself();
+  }, TURN_MS);
+}
+
+/** Rows and columns that spread a few entries over the whole page: close to square, with few empty places, and never more than fit. */
+function evenGrid(count, width, height, mostColumns, mostRows) {
+  const uneven = (columns) => {
+    const rows = Math.ceil(count / columns);
+    return Math.abs(Math.log((width / columns) / (height / rows))) + (columns * rows - count) / count;
+  };
+  const columns = Array.from({ length: Math.min(count, mostColumns) }, (_, i) => i + 1).filter((n) => Math.ceil(count / n) <= mostRows).sort((a, b) => uneven(a) - uneven(b))[0];
+  return [columns, Math.ceil(count / columns)];
 }
 
 /** Puts a page's long list on the screen. A computer shows as many entries as fit, with arrows to the rest; a phone shows all of them. */
@@ -72,10 +101,11 @@ function fillList() {
   const place = where();
   const list = box && pages.listOf(place);
   if (!list) return;
-  const { look, items, cell, minWidth, rowHeight, none } = list;
+  const { look, items, cell, minWidth, rowHeight, spread, none } = list;
   const fits = (space, least) => Math.max(1, Math.floor((space + CELL_GAP) / (least + CELL_GAP)));
-  const columns = fits(box.clientWidth, minWidth);
-  const rows = fits(box.clientHeight, rowHeight);
+  let columns = fits(box.clientWidth, minWidth);
+  let rows = fits(box.clientHeight, rowHeight);
+  if (spread && !PHONE.matches && items.length && items.length <= columns * rows) [columns, rows] = evenGrid(items.length, box.clientWidth, box.clientHeight, columns, rows);
   const perPage = PHONE.matches ? Math.max(1, items.length) : columns * rows;
   const last = Math.max(0, Math.ceil(items.length / perPage) - 1);
   const page = Math.min(Number(place.params.get('p')) || 0, last);
