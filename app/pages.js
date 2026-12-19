@@ -84,7 +84,7 @@ export function home(params) {
   const quote = pickOfTheDay(short.length ? short : state.quotes, today());
   const latest = [...new Set(finished.map((r) => r.book))].slice(0, ON_THE_SHELF);
   return `<div class="home"><section class="hero ${quote ? '' : 'alone'}">${quote ? `<a class="say" href="${link('quotes', { i: state.quotes.indexOf(quote) })}"><p class="${quoteSize(quote)}">${esc(quote.quote)}</p><small>${esc([quote.character_name, quote.book?.title].filter(Boolean).join(', '))}</small></a>` : ''}${nowPanel(params)}</section>
-    <section><div class="shelf" aria-label="Latest finished books">${latest.map((b, i) => `<a href="#/book/${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)}" style="--tall:${SHELF_HEIGHTS[i % SHELF_HEIGHTS.length]}">${cover(b)}</a>`).join('')}</div></section>
+    <section><div class="shelf" aria-label="Latest finished books">${latest.map((b, i) => `<a href="#/book/${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)}" style="--size:${SHELF_HEIGHTS[i % SHELF_HEIGHTS.length]}">${volume(b)}</a>`).join('')}</div></section>
     ${yearPanel(params, finished)}</div>`;
 }
 
@@ -151,8 +151,8 @@ const characterCell = (c) => {
   const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
   return `<article class="person" data-do="flip"><div class="flip">
     <div class="face"><div class="print ${shadeOf(book?.title ?? c.name)}">${c.image_url ? `<img src="${esc(c.image_url)}" alt="" loading="lazy">` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div></div>
-    <div class="face behind"><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, cover(book))}${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
-      <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></article>`;
+    <div class="face behind">${book ? bookLink(book, cover(book)) : ''}<div><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
+      <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></div></article>`;
 };
 const readOn = (book) => (book && (lastFinished(book) || book.reads[0]?.started_on)) || '';
 /** The book you read last comes first, and characters of the same book stay together. */
@@ -173,7 +173,7 @@ const authorCell = ({ name, books }) => `<a class="entry" href="${esc(link('libr
 // `look` is the style of the list in style.css.
 const COLLECTIONS = {
   [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 290, rowHeight: 190, none: 'No series yet.' }),
-  [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 140, rowHeight: 190, spread: true, none: 'No favorite characters yet.' }),
+  [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 210, rowHeight: 170, spread: true, none: 'No favorite characters yet.' }),
   [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
   [KIND.AUTHORS]: () => ({
