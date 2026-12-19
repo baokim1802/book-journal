@@ -198,6 +198,8 @@ const ratingField = (value) => `<div class="field"><label for="f-rating">Rating:
 const ratingOrNull = (v) => (Number(v) === NOT_RATED ? null : Number(v));
 const form = (name, id, body) => `<form data-form="${name}" data-id="${id ?? ''}">${body}</form>`;
 
+const NEW_SERIES = 'new'; // the choice in the list of series that asks for a name
+
 const orNull = (v) => v.trim() || null;
 const numberOrNull = (v) => (v === '' ? null : Number(v));
 
@@ -226,21 +228,21 @@ function finishSheet(book) {
 
 function editSheet(b) {
   const twin = b.work_id && state.books.find((x) => x.work_id === b.work_id && x.id !== b.id);
-  openSheet('Edit', form('edit', b.id, `
+  openSheet('Edit', form('edit', b.id, `<div class="grid">
     ${field('Title', 'title', { value: b.title, required: true })}
-    ${field('Authors', 'authors', { value: b.authors.join(', '), hint: 'Put a comma between names.' })}
-    ${ratingField(b.rating)}${select('Format', 'format', formats, b.format)}
+    ${field('Authors (comma between names)', 'authors', { value: b.authors.join(', ') })}
+    ${ratingField(b.rating)}
+    <div class="pair">${select('Format', 'format', formats, b.format)}${field('Language', 'language', { value: b.language, attrs: 'list="languages"' })}${languageList()}</div>
+    <div class="pair">${select('Series', 'series_id', [['', '–'], [NEW_SERIES, 'New series…'], ...state.series.map((s) => [s.id, s.name])], b.series_id, { attrs: 'data-do-change="series"' })}${field('Number in the series', 'series_no', { value: b.series_no, type: 'number', attrs: 'min="0" step="0.5"' })}
+      <div id="new-series" hidden>${field('Name of the new series', 'series_name', { required: true, attrs: 'autocomplete="off" disabled' })}</div></div>
+    <div class="pair">${field('Pages', 'pages', { value: b.pages, type: 'number', attrs: 'min="1" step="1"' })}${field('First published (year)', 'release_year', { value: b.release_year, type: 'number', attrs: 'step="1"' })}</div>
     ${field('Genres', 'genres', { value: b.genres.join(', ') })}
     ${field('Main characters', 'main_characters', { value: b.main_characters.join(', ') })}
-    <div class="pair">${field('Language', 'language', { value: b.language, attrs: 'list="languages"' })}${languageList()}${field('Pages', 'pages', { value: b.pages, type: 'number', attrs: 'min="1" step="1"' })}</div>
-    <div class="pair">${select('Series', 'series_id', [['', '–'], ...state.series.map((s) => [s.id, s.name])], b.series_id)}${field('Number in the series', 'series_no', { value: b.series_no, type: 'number', attrs: 'min="0" step="0.5"' })}</div>
     <div class="pair">${field('Original title', 'original_title', { value: b.original_title })}${field('Original language', 'original_language', { value: b.original_language })}</div>
-    ${field('First published (year)', 'release_year', { value: b.release_year, type: 'number', attrs: 'step="1"' })}
     ${select('Same story as', 'twin', bookOptions('–').filter(([id]) => id !== b.id), twin?.id)}
-    <label class="check"><input type="checkbox" name="read_before" ${b.read_before ? 'checked' : ''}> I had read this before the dates in this journal</label>
     ${field('About', 'description', { value: b.description, type: 'textarea' })}
-    ${field('My notes', 'notes', { value: b.notes, type: 'textarea' })}
-    ${buttons(deleteButton(TABLE.BOOKS, b.id, `"${b.title}" with its dates`))}`));
+    ${field('My notes', 'notes', { value: b.notes, type: 'textarea' })}</div>
+    ${buttons(`<label class="check"><input type="checkbox" name="read_before" ${b.read_before ? 'checked' : ''}> I had read this before the dates in this journal</label>${deleteButton(TABLE.BOOKS, b.id, `"${b.title}" with its dates`)}`)}`));
 }
 
 function readSheet(book, read) {
@@ -285,6 +287,16 @@ function coverSheet(b) {
 
 const goalSheet = (year) => openSheet(`Goal for ${year}`, form('goal', year, `${field('Books to finish', 'target', { type: 'number', value: state.goals.find((g) => g.year === Number(year))?.target, attrs: 'min="1" step="1"', hint: 'Leave it empty for no goal.' })}${buttons()}`));
 
+/** The series with this name. It is added when the journal does not have it yet. */
+async function seriesNamed(name) {
+  if (!name) throw new Error('Give the new series a name.');
+  const known = state.series.find((s) => sameText(s.name, name));
+  if (known) return known.id;
+  const { id } = await data.saveRow(TABLE.SERIES, null, { name });
+  await data.refresh(); // when saving the book fails, trying again finds this series
+  return id;
+}
+
 /** Puts a book in the same story as another one, or takes it out. */
 async function storyOf(book, twinId) {
   const twin = twinId && bookById(twinId);
@@ -318,9 +330,10 @@ const FORMS = {
     toast('Finished! It is on the shelf now.');
   },
   async edit(f, id) {
+    const seriesId = f.series_id === NEW_SERIES ? await seriesNamed(f.series_name.trim()) : orNull(f.series_id);
     await data.saveRow(TABLE.BOOKS, id, {
       title: f.title.trim(), authors: splitList(f.authors), rating: ratingOrNull(f.rating), format: orNull(f.format), genres: splitList(f.genres), main_characters: splitList(f.main_characters),
-      language: orNull(f.language), pages: numberOrNull(f.pages), series_id: orNull(f.series_id), series_no: numberOrNull(f.series_no), original_title: orNull(f.original_title), original_language: orNull(f.original_language),
+      language: orNull(f.language), pages: numberOrNull(f.pages), series_id: seriesId, series_no: numberOrNull(f.series_no), original_title: orNull(f.original_title), original_language: orNull(f.original_language),
       release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', description: orNull(f.description), notes: f.notes.trim(),
     });
   },
@@ -567,6 +580,13 @@ const ACTIONS = {
 
 /** What selects and file pickers do, by their data-do-change name. */
 const CHANGES = {
+  series(el) {
+    const isNew = el.value === NEW_SERIES;
+    const name = document.getElementById('f-series_name');
+    document.getElementById('new-series').hidden = !isNew;
+    name.disabled = !isNew; // a field that is switched off is not asked for and not saved
+    if (isNew) name.focus();
+  },
   shelf(el) {
     if (el.value !== STATUS.FINISHED) return saving(() => data.setStatus(el.dataset.id, el.value));
     el.value = theBook(el).status; // the shelf changes when you save the date

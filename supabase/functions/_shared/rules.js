@@ -46,12 +46,11 @@ export function lookupPatch(book, found, seriesList) {
   for (const [column, name] of LOOKUP_FIELDS) {
     if (isBlank(book[column]) && !isBlank(found[name])) patch[column] = found[name];
   }
-  if (!book.series_id && found.seriesName) {
-    const series = seriesList.find((s) => sameText(s.name, found.seriesName));
-    if (series) {
-      patch.series_id = series.id;
-      if (isBlank(book.series_no) && !isBlank(found.seriesNumber)) patch.series_no = found.seriesNumber;
-    }
+  const series = found.seriesName && seriesList.find((s) => sameText(s.name, found.seriesName));
+  if (series) {
+    if (!book.series_id) patch.series_id = series.id;
+    // The number only counts for the series the book is in.
+    if ((book.series_id ?? series.id) === series.id && isBlank(book.series_no) && !isBlank(found.seriesNumber)) patch.series_no = found.seriesNumber;
   }
   return patch;
 }

@@ -23,7 +23,7 @@ const claude = { beta: { messages: { create: async (req) => {
 const fetchUrl = async (url, options) => {
   if (url === 'https://shop.example.com/book') return new Response('<meta content="/cover.png?a=1&amp;b=2" property="og:image">');
   if (url === 'https://shop.example.com/cover.png?a=1&b=2' || url.startsWith('https://covers.openlibrary.org/')) return new Response(PNG, { headers: { 'content-type': 'image/png' } });
-  if (url.startsWith('https://openlibrary.org/')) return Response.json({ docs: [{ cover_i: 7 }, {}] });
+  if (url.startsWith('https://openlibrary.org/')) return Response.json({ docs: [{ cover_i: 7, title: 'Another book', number_of_pages_median: 999 }, { title: 'no PAGES', number_of_pages_median: 475 }] });
   if (brokenStorage && url.includes('/storage/')) return Response.json({ message: 'storage is full' }, { status: 500 });
   if (url.startsWith('http://localhost')) return fetch(url, options);
   return new Response('', { status: 404 });
@@ -106,6 +106,20 @@ test('a lookup fills empty details, keeps yours and stores the cover', async () 
   assert.equal(asked[1].messages[0].content.filter((c) => c.type === 'image').length, 2);
 });
 
+test('the number of pages and the number in the series are filled in', async () => {
+  const [series] = await me.select('book_series', 'select=id&order=id');
+  const add = (t, authors) => me.rpc('book_add', { p_user: me.user.id, p_title: t, p_authors: authors, p_status: STATUS.TBR, p_day: '2026-12-18' });
+  details = { ...FOUND, authors: [], pages: null };
+  const { id } = await add('No pages', ['Someone']);
+  await me.update('book_books', `id=eq.${id}`, { series_id: series.id });
+  await me.invoke('book-api', { bookId: id });
+  const b = await book('No pages');
+  assert.deepEqual([b.pages, b.series_id, b.series_no], [475, series.id, 1], 'pages from Open Library, for the same title only');
+  const unknown = await add('No author', []);
+  await me.invoke('book-api', { bookId: unknown.id });
+  assert.equal((await book('No author')).pages, null, 'a title alone is not enough');
+});
+
 test('a cover can come from a link', async () => {
   const { id } = await book('Đạo Mộ 1');
   const before = (await book('Đạo Mộ 1')).cover_url;
@@ -180,4 +194,10 @@ test('small rules', () => {
   assert.equal(sharedImage('<p>none</p>', 'https://x.example.com'), null);
   for (const bad of ['http://a.com', 'https://localhost', 'https://127.0.0.1', 'https://[::1]/', 'https://a.internal', 'nope']) assert.equal(isPublicUrl(bad), false, bad);
   assert.deepEqual(lookupPatch({ authors: ['Me'], pages: null, series_id: null }, { authors: ['X'], pages: 5, seriesName: 'Unknown' }, []), { pages: 5 });
+  const numbered = { pages: null, seriesName: 'A', seriesNumber: 2 };
+  const list = [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }];
+  assert.deepEqual(lookupPatch({ series_id: null, series_no: null }, numbered, list), { series_id: 'a', series_no: 2 });
+  assert.deepEqual(lookupPatch({ series_id: 'a', series_no: null }, numbered, list), { series_no: 2 });
+  assert.deepEqual(lookupPatch({ series_id: 'a', series_no: 5 }, numbered, list), {}, 'yours stays');
+  assert.deepEqual(lookupPatch({ series_id: 'b', series_no: null }, numbered, list), {}, 'a number from another series is not used');
 });

@@ -98,10 +98,10 @@ export function field(label, name, { value = '', type = 'text', required = false
   return `<div class="field"><label for="f-${name}">${esc(label)}${star}</label>${input}${hint ? `<small>${hint}</small>` : ''}</div>`;
 }
 
-export function select(label, name, options, value = '', { required = false } = {}) {
+export function select(label, name, options, value = '', { required = false, attrs = '' } = {}) {
   const star = required ? ' <span class="star" aria-hidden="true">*</span>' : '';
   const items = options.map(([v, text]) => `<option value="${esc(v)}" ${String(v) === String(value ?? '') ? 'selected' : ''}>${esc(text)}</option>`).join('');
-  return `<div class="field"><label for="f-${name}">${esc(label)}${star}</label><select id="f-${name}" name="${name}" ${required ? 'required' : ''}>${items}</select></div>`;
+  return `<div class="field"><label for="f-${name}">${esc(label)}${star}</label><select id="f-${name}" name="${name}" ${required ? 'required' : ''} ${attrs}>${items}</select></div>`;
 }
 
 /** Round buttons to choose one of a few values. */

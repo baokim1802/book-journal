@@ -1,6 +1,6 @@
 // Finds a book's details and cover: searches the web for the details and for pages that show the book,
 // then compares the pictures from those pages and from Open Library and picks the real cover.
-import { IMAGE_BUCKET, LANGUAGE, LOOKUP, MAX_IMAGE_BYTES, lookupPatch } from '../_shared/rules.js';
+import { IMAGE_BUCKET, LANGUAGE, LOOKUP, MAX_IMAGE_BYTES, isBlank, lookupPatch, sameText } from '../_shared/rules.js';
 
 const MODEL = 'claude-opus-5-5';
 const FALLBACK_BETA = 'server-side-fallback-2026-07-01'; // a refused request is answered by another model
@@ -33,12 +33,12 @@ const saveTool = {
     language: text(`Language of the title as given: "${LANGUAGE.ENGLISH}", "${LANGUAGE.VIETNAMESE}", or another language's own name`),
     genres: list('1 to 4 genres. Reuse the genres already in the journal when they fit.'),
     mainCharacters: list('1 to 4 main characters, with their names as in this edition. Empty for non-fiction without characters.'),
-    pages: number('integer', 'Pages in this edition, or null'),
+    pages: number('integer', 'Pages in this edition. When no page says it, the pages of another edition in the same language. Null when you found neither.'),
     releaseYear: number('integer', 'Year the original work first came out, or null'),
     originalLanguage: text('English name of the language the work was first written in, e.g. "Chinese". Empty if unknown.'),
     originalTitle: text('Title in the original language. Empty if unknown or the same as the given title.'),
     seriesName: text('Series name, spelled like the one already in the journal when it is there. Empty if none.'),
-    seriesNumber: number('number', 'Place in the series, or null'),
+    seriesNumber: number('number', 'Place of this book in the series, such as 2. Null when it is not in a series or no page says it.'),
     description: text('One or two sentences on what the book is about, without spoilers, in the language of the given title'),
     pageUrls: list('Up to 6 https pages, from your search results, about this book that show its cover. Start with its Goodreads page when there is one, then Wikipedia, Tiki, the publisher and reading sites. Many shops refuse visits, so give pages from different websites.'),
   }),
@@ -86,6 +86,7 @@ function findDetails(claude, book, journal, signal) {
     content: `Find the details of this book for my reading journal. Search the web, then call ${SAVE_TOOL}.
 Many of my books are Vietnamese editions, including Chinese web novels known by their Vietnamese title. Search in the language of the title.
 Leave a field empty or null when you did not find it. Do not guess.
+Look for the number of pages, and for the book's number when it is in a series: Goodreads, shops and publishers usually show both.
 The cover matters most to me: search for this book's page on Goodreads as well, and for other pages that show the cover.
 
 Book: ${JSON.stringify(given)}
@@ -137,16 +138,26 @@ async function pageCover(fetchUrl, pageUrl, signal) {
   return page && sharedImage(new TextDecoder().decode(page.bytes), pageUrl);
 }
 
-async function openLibraryCovers(fetchUrl, title, author, signal) {
-  const q = new URLSearchParams({ title, limit: '3', fields: 'cover_i', ...(author ? { author } : {}) });
+/** Books in Open Library, a free catalog, with the asked fields. */
+async function openLibrary(fetchUrl, title, author, fields, signal) {
+  const q = new URLSearchParams({ title, limit: '3', fields, ...(author ? { author } : {}) });
   const res = await download(fetchUrl, `https://openlibrary.org/search.json?${q}`, MAX_PAGE_BYTES, signal);
   if (!res) return [];
   try {
-    const { docs } = JSON.parse(new TextDecoder().decode(res.bytes));
-    return docs.filter((d) => d.cover_i).map((d) => `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`);
+    return JSON.parse(new TextDecoder().decode(res.bytes)).docs ?? [];
   } catch {
     return [];
   }
+}
+
+const openLibraryCovers = async (fetchUrl, title, author, signal) =>
+  (await openLibrary(fetchUrl, title, author, 'cover_i', signal)).filter((d) => d.cover_i).map((d) => `https://covers.openlibrary.org/b/id/${d.cover_i}-L.jpg`);
+
+/** The usual number of pages of a book with exactly this title and author, or null. */
+async function openLibraryPages(fetchUrl, title, author, signal) {
+  if (!author) return null; // the title alone could be another book
+  const docs = await openLibrary(fetchUrl, title, author, 'title,number_of_pages_median', signal);
+  return docs.find((d) => d.number_of_pages_median && sameText(d.title, title))?.number_of_pages_median ?? null;
 }
 
 function toBase64(bytes) {
@@ -242,12 +253,15 @@ export async function lookUpBook({ db, claude, fetchUrl, book, signal }) {
       return LOOKUP.NOT_FOUND;
     }
 
+    const askLibrary = isBlank(book.pages) && isBlank(found.pages);
+    const pages = askLibrary ? await openLibraryPages(fetchUrl, book.title, book.authors[0] ?? found.authors[0], signal) : found.pages;
+
     // Read the book again: you may have typed something in while the search was running.
     const query = `select=*&id=eq.${book.id}`;
     const [now] = await db.select('book_books', query);
     if (!now) return LOOKUP.DONE; // deleted in the meantime
     // The details are saved before the cover, so a problem with the cover can't lose them.
-    await save(lookupPatch(now, found, series));
+    await save(lookupPatch(now, { ...found, pages }, series));
     const patch = now.cover_url ? {} : await findCover({ db, claude, fetchUrl, book: now, found, signal });
     if (patch.cover_url && (await db.select('book_books', query))[0]?.cover_url) delete patch.cover_url;
     await save({ ...patch, lookup_status: LOOKUP.DONE });
