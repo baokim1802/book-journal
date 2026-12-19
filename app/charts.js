@@ -32,8 +32,17 @@ export const languageColumns = (title, groups) => languageFigure(title, groups, 
   return `<div class="col" tabindex="0" data-tip="${esc(tip)}"><b>${g.reads.length || ''}</b><div class="stack" style="height:${(g.reads.length / most) * 100}%">${parts.map((p) => `<i class="${p.color}" style="flex-grow:${p.reads.length}"></i>`).reverse().join('')}</div></div>`;
 });
 
+const BOW = '<svg viewBox="0 0 40 24" aria-hidden="true"><path d="M20 17C12 4 2 3 3 11s10 9 17 6z"/><path d="M20 17C28 4 38 3 37 11s-10 9-17 6z"/><path d="M19 17l-8 7h4l6-6zM21 17l8 7h-4l-6-6z"/><rect x="16.5" y="13" width="7" height="7" rx="2.5"/></svg>';
+/** The ribbon around a pile with a flower under its bow. Without books the flower lies on the shelf, and a month that is still to come has none. */
+function ribbon({ reads, flower, toCome }) {
+  if (reads.length) return `<span class="sprig">${flower}</span><span class="ribbon">${BOW}</span>`;
+  return toCome ? '' : `<span class="sprig fallen">${flower}</span>`;
+}
+
+const longestWord = (text) => Math.max(...text.split(/\s+/).map((word) => word.length));
+
 /** A pile of books for every group: one small book for each one you finished, which opens its page. */
-export const bookPiles = (title, groups) => languageFigure(title, groups, 'piles', (g) => `<div class="col"><b>${g.reads.length || ''}</b>${g.parts.flatMap((p) => p.reads.map(({ book }) => `<a class="lying ${p.color}" href="#/book/${book.id}" data-tip="${esc(book.title)}" aria-label="${esc(book.title)}"><span>${esc(book.title)}</span></a>`)).reverse().join('')}</div>`);
+export const bookPiles = (title, groups) => languageFigure(title, groups, 'piles', (g) => `<div class="col" style="--count:${g.reads.length}"><b>${g.reads.length || ''}</b>${g.parts.flatMap((p) => p.reads.map(({ book }) => `<a class="lying ${p.color}" href="#/book/${book.id}" data-tip="${esc(book.title)}" aria-label="${esc(book.title)}"><span style="--letters:${longestWord(book.title)}">${esc(book.title.replace(/\s+/g, ' '))}</span></a>`)).reverse().join('')}${ribbon(g)}</div>`);
 
 /** Horizontal bars, longest first. `rows` is [[name, count]]; `href` makes the names links. */
 export function bars(title, rows, { href, unit = 'books' } = {}) {

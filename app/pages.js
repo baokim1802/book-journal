@@ -150,6 +150,8 @@ const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.leng
   <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
 const FLOWERS = 16; // the pictures flower-1.webp to flower-16.webp
+const MONTH_FLOWERS = [3, 8, 13, 2, 7, 12, 1, 6, 11, 16, 5, 10]; // the flower on each month's books, January first
+const flowerPicture = (number) => picture(`flower-${number}.webp`);
 const CUTS = 5; // the shapes a picture is cut in (.cut0 to .cut4 in style.css)
 /** A favorite character next to a pressed flower. A picture is cut out by hand and the flower lies over it. A click shows the book instead of the flower, with your notes. */
 const characterCell = (c) => {
@@ -157,7 +159,7 @@ const characterCell = (c) => {
   const place = state.characters.indexOf(c); // in the order they were added, so characters next to each other get different flowers
   const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
   return `<article class="person" data-do="turn-character"><div class="art${c.image_url ? ' pictured' : ''}">
-    ${c.image_url ? `<span class="cut${place % CUTS}">${picture(c.image_url)}</span>` : ''}<span class="flower">${picture(`flower-${(place % FLOWERS) + 1}.webp`)}</span></div>
+    ${c.image_url ? `<span class="cut${place % CUTS}">${picture(c.image_url)}</span>` : ''}<span class="flower">${flowerPicture((place % FLOWERS) + 1)}</span></div>
     ${book ? `<div class="from">${bookLink(book, volume(book))}</div>` : ''}
     <div class="words"><h3><button data-do="turn-character" aria-expanded="false">${esc(c.name)}</button></h3>
       ${book ? `${bookLink(book, esc(book.title), 'title')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}
@@ -320,7 +322,7 @@ export function stats(params) {
   const ratings = tally(rated.map((b) => Math.floor(b.rating)));
   const goal = state.goals.find((g) => g.year === year);
   const perYear = years.slice(0, YEARS_ON_CHART).toReversed().map((y) => ({ label: String(y), name: String(y), reads: readsInYear(finished, y) }));
-  const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
+  const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), flower: flowerPicture(MONTH_FLOWERS[m - 1]), toCome: year === yearOf(today()) && m > monthOf(today()), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
   const pages = withPages.reduce((n, { book: b }) => n + b.pages, 0);
   const views = {
     [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${languageCounts(reads)}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
