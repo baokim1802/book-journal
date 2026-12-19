@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { readNotionExport } from '../app/notion-import.js';
-import { calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, pickOfTheDay, sameStories, tally, timesRead, yearOf } from '../app/stats.js';
+import { byFinishDate, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, pickOfTheDay, sameStories, tally, timesRead, yearOf } from '../app/stats.js';
 import { createClient } from '../app/supa.js';
 import { readZip } from '../app/zip.js';
 import { PEOPLE, PUBLISHABLE_KEY, memoryStorage, startSupabase } from './local-supabase.js';
@@ -96,4 +96,12 @@ test('the days of a typical book are the middle number', () => {
   assert.equal(median([4]), 4);
   assert.equal(median([547, 7, 2]), 7);
   assert.equal(median([10, 2, 4, 100]), 7);
+});
+
+test('quotes follow the day their book was finished, newest first', () => {
+  const of = (id, ...days) => ({ id, title: `Book ${id}`, reads: days.map((finished_on) => ({ finished_on })) });
+  const [old, recent, again, open, sameDay] = [of('a', '2024-01-01'), of('b', '2026-05-05'), of('c', null, '2026-07-07', '2020-01-01'), of('d', null), of('e', '2026-05-05')];
+  const quotes = [['none', null], ['old', old], ['recent 1', recent], ['open', open], ['same day', sameDay], ['again', again], ['recent 2', recent]].map(([quote, book]) => ({ quote, book }));
+  assert.deepEqual(quotes.sort(byFinishDate).map((q) => q.quote), ['again', 'recent 1', 'recent 2', 'same day', 'old', 'open', 'none']);
+  assert.deepEqual([].sort(byFinishDate), []);
 });

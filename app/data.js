@@ -1,6 +1,6 @@
 // Your journal in memory, and every change to it. A copy stays on this device so the app opens offline.
 import { API_FUNCTION, IMAGE_BUCKET, MAX_IMAGE_BYTES, LOOKUP, STATUS, titleCase } from './rules.js';
-import { today } from './stats.js';
+import { byFinishDate, today } from './stats.js';
 
 const COPY = 'book:data';
 const SESSION = 'book:session';
@@ -34,7 +34,7 @@ function link() {
   const withBook = (row) => ({ ...row, book: books.get(row.book_id) ?? null });
   state.books = [...books.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.title.localeCompare(b.title));
   state.series = [...series.values()].sort((a, b) => a.name.localeCompare(b.name));
-  state.quotes = raw.quotes.map(withBook);
+  state.quotes = raw.quotes.map(withBook).sort(byFinishDate);
   state.characters = raw.characters.map(withBook);
   for (const q of state.quotes) q.book?.quotes.push(q);
   state.goals = raw.goals;

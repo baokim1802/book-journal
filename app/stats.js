@@ -41,6 +41,10 @@ export function median(numbers) {
 
 /** The newest finish date of a book, or '' when it was never finished. */
 export const lastFinished = (book) => book.reads.find((r) => r.finished_on)?.finished_on ?? '';
+/** Order of the quotes: the book you finished last comes first and its quotes stay together. Books you have not finished come after, then quotes without a book. */
+export const byFinishDate = (a, b) => Boolean(b.book) - Boolean(a.book)
+  || (a.book && (lastFinished(b.book).localeCompare(lastFinished(a.book)) || a.book.title.localeCompare(b.book.title) || a.book.id.localeCompare(b.book.id)))
+  || 0;
 /** How many times a book was finished, counting a read from before this journal. */
 export const timesRead = (book) => book.reads.filter((r) => r.finished_on).length + (book.read_before ? 1 : 0);
 /** Books that are the same story in different languages, as lists of two or more. */
