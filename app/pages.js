@@ -335,7 +335,7 @@ export function stats(params) {
   const view = views[params.get('show')] ? params.get('show') : STATS_VIEW.TIME;
   const label = { [STATS_VIEW.TIME]: year ? 'Month by month' : 'Year by year', [STATS_VIEW.BEST]: 'Best books', [STATS_VIEW.TASTE]: 'Genres and authors' };
   const at = years.indexOf(year);
-  return `<div class="page stats"><div class="top"><h1>${year ? `${year} in books` : 'All my years'}</h1>
+  return `<div class="page stats"><div class="top"><h1>${year ?? 'All my years'}</h1>
       ${year ? arrow('year', years[at + 1] ?? '', 'Year before', at < years.length - 1) + arrow('year', years[at - 1] ?? '', 'Next year', at > 0, true) : ''}${chip('year', year ? ALL_YEARS : years[0], 'All years', !year)}<i></i>
       ${year ? `<button class="btn" data-do="goal" data-id="${year}">${goal ? 'Change the goal' : 'Set a goal'}</button>` : ''}<a class="btn" href="#/calendar">Calendar</a></div>
     <div class="tools">${Object.entries(label).map(([id, text]) => chip('show', id, text, id === view)).join('')}</div>
