@@ -144,15 +144,19 @@ const pile = (books, wrap) => `<span class="pile">${books.map((b) => wrap(b, vol
 const seriesCell = (s) => `<a class="set" href="#/series/${s.id}">${s.books.length ? pile(inOrder(s).slice(0, VOLUMES), (b, html) => `<span class="${isRead(b) ? '' : 'unread'}">${html}</span>`) : '<span class="pile"><i></i></span>'}
   <strong>${esc(s.name)}</strong><small>${line(progress(s), score(s.books))}</small></a>`;
 
-const initial = (name) => [...name.trim()][0];
-/** A favorite character on a torn page that flips: the character in front, the book behind. Characters of one book have the same color. */
+const FLOWERS = 16; // the pictures flower-1.webp to flower-16.webp
+const CUTS = 5; // the shapes a picture is cut in (.cut0 to .cut4 in style.css)
+/** A favorite character next to a pressed flower. A picture is cut out by hand and the flower lies over it. A click shows the book instead of the flower, with your notes. */
 const characterCell = (c) => {
   const { book } = c;
+  const place = state.characters.indexOf(c); // in the order they were added, so characters next to each other get different flowers
   const when = book && (lastFinished(book) ? showDay(lastFinished(book)) : STATUS_LABEL[book.status]);
-  return `<article class="person" data-do="flip"><div class="flip">
-    <div class="face"><div class="print ${shadeOf(book?.title ?? c.name)}">${c.image_url ? `${picture(c.image_url)}` : `<i>${esc(initial(c.name))}</i>`}<strong>${esc(c.name)}</strong></div></div>
-    <div class="face behind">${book ? bookLink(book, cover(book)) : ''}<div><strong>${esc(c.name)}</strong>${book ? `${bookLink(book, esc(book.title), 'under')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}${c.notes ? `<p>${esc(c.notes)}</p>` : ''}
-      <button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></div></article>`;
+  return `<article class="person" data-do="turn-character"><div class="art${c.image_url ? ' pictured' : ''}">
+    ${c.image_url ? `<span class="cut${place % CUTS}">${picture(c.image_url)}</span>` : ''}<span class="flower">${picture(`flower-${(place % FLOWERS) + 1}.webp`)}</span></div>
+    ${book ? `<div class="from">${bookLink(book, volume(book))}</div>` : ''}
+    <div class="words"><h3><button data-do="turn-character" aria-expanded="false">${esc(c.name)}</button></h3>
+      ${book ? `${bookLink(book, esc(book.title), 'title')}<small>${line(book.rating !== null && `★ ${book.rating}`, when)}</small>` : ''}
+      <div class="about">${c.notes ? `<p>${esc(c.notes)}</p>` : ''}<button class="link" data-do="edit-character" data-id="${c.id}" aria-label="Edit ${esc(c.name)}">Edit</button></div></div></article>`;
 };
 const readOn = (book) => (book && (lastFinished(book) || book.reads[0]?.started_on)) || '';
 /** The book you read last comes first, and characters of the same book stay together. */
@@ -173,7 +177,7 @@ const authorCell = ({ name, books }) => `<a class="entry" href="${esc(link('libr
 // `look` is the style of the list in style.css.
 const COLLECTIONS = {
   [KIND.SERIES]: () => ({ look: 'sets', items: state.series, cell: seriesCell, minWidth: 290, rowHeight: 190, none: 'No series yet.' }),
-  [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 210, rowHeight: 170, spread: true, none: 'No favorite characters yet.' }),
+  [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 285, rowHeight: 200, spread: true, none: 'No favorite characters yet.' }),
   [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
   [KIND.AUTHORS]: () => ({

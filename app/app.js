@@ -25,7 +25,6 @@ const PICKED = 'picked-'; // names of the buttons for favorite characters
 const TURN_MS = 10000; // how long Home shows one of the books you are reading
 const SLIDE_MS = 1600; // how long the change to the next book takes
 const SLIDE_FAST_MS = 700; // when you press a button
-const CAN_HOVER = matchMedia('(hover: hover)');
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 const SWIPE = 50; // pixels
 const PHONE = matchMedia('(max-width: 800px)');
@@ -517,12 +516,14 @@ const ACTIONS = {
     const same = `[data-name="${name}"]`;
     (way ? $main.querySelector(`${same}[data-way="${way}"]`) : $main.querySelector(`${same}[aria-pressed="true"]`) ?? $main.querySelector(same))?.focus(); // so the keyboard stays where it was
   },
-  /** On a touch screen a tap flips the card; with a mouse, pointing at it does (style.css). */
-  flip(el) {
-    if (CAN_HOVER.matches) return;
-    const turned = el.classList.contains('turned');
-    $main.querySelectorAll('.turned').forEach((x) => x.classList.remove('turned'));
-    el.classList.toggle('turned', !turned);
+  /** Shows the book and your notes for one character, and puts the others back. */
+  'turn-character'(el) {
+    const person = el.closest('.person');
+    for (const x of $main.querySelectorAll('.person')) {
+      const turned = x === person && !x.classList.contains('turned');
+      x.classList.toggle('turned', turned);
+      x.querySelector('h3 button').setAttribute('aria-expanded', turned);
+    }
   },
   settings: settingsSheet,
   'fill-sheet': fillSheet,
