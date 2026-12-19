@@ -151,6 +151,16 @@ const NAME_KEY = 'book_journal_name'; // the account is shared with other apps, 
 export const journalName = () => db.user?.data?.[NAME_KEY] || DEFAULT_NAME;
 export const renameJournal = (name) => db.setUserData({ [NAME_KEY]: name });
 
+// The picture behind the book on Home and the quote on Quotes. The names are also used in style.css and for the picture files.
+export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book' };
+export const SURPRISE = 'surprise'; // a different one each day
+const BACKGROUND_KEY = 'book_journal_background';
+export const chosenBackground = () => {
+  const saved = db.user?.data?.[BACKGROUND_KEY];
+  return saved === SURPRISE || Object.values(BACKGROUND).includes(saved) ? saved : BACKGROUND.LIGHT;
+};
+export const chooseBackground = (name) => db.setUserData({ [BACKGROUND_KEY]: name });
+
 export const apiKeys = () => db.select(TABLE.KEYS, 'select=id,name,created_at,last_used_at&order=created_at,id');
 export const functionUrl = (baseUrl) => `${baseUrl.replace(/\/+$/, '')}/functions/v1/${API_FUNCTION}`;
 

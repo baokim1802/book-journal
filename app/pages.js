@@ -20,7 +20,7 @@ const SORT = { NEWEST: 'newest', RATING: 'rating', TITLE: 'title', AUTHOR: 'auth
 const SHELF = { ...STATUS, FAVORITES: 'favorites' };
 export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', AUTHORS: 'authors' };
 const KIND_LABEL = { [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.AUTHORS]: 'Authors' };
-const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' }; // called Spotlight and Wall on the page
+const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' };
 
 const allMonths = Array.from({ length: MONTHS_IN_YEAR }, (_, i) => i + 1);
 const meanRating = (books) => average(books.filter((b) => b.rating !== null).map((b) => b.rating));
@@ -201,7 +201,7 @@ export function series(id) {
 
 // ---------- quotes ----------
 
-const source = (q) => `<span class="source">${q.book ? bookLink(q.book, `${cover(q.book)}<span>${q.character_name ? `<small>${esc(q.character_name)}</small>` : ''}<strong>${esc(q.book.title)}</strong></span>`) : `<small>${esc(q.character_name)}</small>`}
+const source = (q) => `<span class="source">${q.book ? bookLink(q.book, `${volume(q.book)}<span>${q.character_name ? `<small>${esc(q.character_name)}</small>` : ''}<strong>${esc(q.book.title)}</strong></span>`) : `<small>${esc(q.character_name)}</small>`}
   <small>${line(q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small></span>`;
 const editQuote = (q) => `<button class="link" data-do="edit-quote" data-id="${q.id}">Edit</button>`;
 const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: state.quotes.indexOf(q) })}"><p>${esc(q.quote)}</p></a><footer>${source(q)}${editQuote(q)}</footer></article>`;
@@ -211,11 +211,12 @@ export function quotes(params) {
   const add = '<button class="btn" data-do="edit-quote">Add a quote</button>';
   if (!all.length) return `<div class="page"><div class="top"><h1>Quotes</h1>${add}</div>${empty('No quotes yet.')}</div>`;
   const view = params.get('view') ?? QUOTE_VIEW.ONE;
-  const tools = `<div class="tools">${chip('view', QUOTE_VIEW.ONE, 'Spotlight', view === QUOTE_VIEW.ONE)}${chip('view', QUOTE_VIEW.SEVERAL, 'Wall', view === QUOTE_VIEW.SEVERAL)}</div>`;
-  if (view === QUOTE_VIEW.SEVERAL) return listPage(`<h1>Quotes</h1>${add}`, tools);
+  const several = view === QUOTE_VIEW.SEVERAL;
+  const buttons = `<button class="btn" data-do="set" data-name="view" data-value="${several ? QUOTE_VIEW.ONE : QUOTE_VIEW.SEVERAL}" aria-pressed="${several}">All quotes</button>${add}`;
+  if (several) return listPage(`<h1>Quotes</h1>${buttons}`);
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
-  return `<div class="page"><div class="top"><h1>Quotes</h1>${add}<small>${i + 1} of ${all.length}</small></div>${tools}
+  return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
     <div class="big-quote" data-swipe>${arrow('i', i - 1, 'Quote before', i > 0)}<div><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
 }
 

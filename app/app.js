@@ -5,7 +5,7 @@ import { ensureSignedIn } from './login.js';
 import { readNotionExport } from './notion-import.js';
 import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
-import { tally, today } from './stats.js';
+import { pickOfTheDay, tally, today } from './stats.js';
 import { createClient } from './supa.js';
 import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, plural, select, showDay, splitList, suggestions, toast } from './ui.js';
 import { readZip } from './zip.js';
@@ -60,6 +60,8 @@ function draw() {
   const current = MENU_OF[place.page] ?? place.page;
   const name = data.journalName();
   document.title = name;
+  const chosen = data.chosenBackground();
+  document.documentElement.dataset.background = chosen === data.SURPRISE ? pickOfTheDay(Object.values(data.BACKGROUND), today()) : chosen;
   document.getElementById('header').hidden = false;
   document.getElementById('name').textContent = name;
   document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a class="${page === 'stats' ? 'phone' : ''}" href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
@@ -399,12 +401,15 @@ async function lookUpAll(queue) {
 // ---------- settings ----------
 
 const THEMES = [['light', 'Pink'], ['dark', 'Evening'], ['', 'Same as the device']];
+const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.SURPRISE, 'Surprise me']];
+const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Surprise me changes every day.</small></fieldset>`;
 const row = (action, label, note = '') => `<li><button data-do="${action}">${label}<small>${note}</small></button></li>`;
 
 function settingsSheet() {
   const left = data.missingDetails().length;
   openSheet('Settings', `${form('name', '', `${field('Name of your journal', 'name', { value: data.journalName(), required: true, attrs: `maxlength="${data.MAX_NAME}"` })}${buttons()}`)}
     ${choice('Colors', 'theme', THEMES, localStorage.getItem(THEME) ?? '', 'data-do-change="theme"')}
+    ${backgroundChoice()}
     <ul class="list">${row('fill-sheet', 'Fill in missing details', bulk ? 'Working…' : left || '')}${row('import-sheet', 'Import from Notion')}${row('keys-sheet', 'iPhone Shortcuts')}${row('backup', 'Download a backup', 'Everything except pictures')}${row('sign-out', 'Sign out', esc(db.user.email))}</ul>`);
 }
 
@@ -496,7 +501,8 @@ const ACTIONS = {
       setParam(name, value);
       draw();
     }
-    $main.querySelector(way ? `[data-name="${name}"][data-way="${way}"]` : `[data-name="${name}"][aria-pressed="true"]`)?.focus(); // so the keyboard stays where it was
+    const same = `[data-name="${name}"]`;
+    (way ? $main.querySelector(`${same}[data-way="${way}"]`) : $main.querySelector(`${same}[aria-pressed="true"]`) ?? $main.querySelector(same))?.focus(); // so the keyboard stays where it was
   },
   /** On a touch screen a tap flips the card; with a mouse, pointing at it does (style.css). */
   flip(el) {
@@ -575,6 +581,15 @@ const CHANGES = {
   theme(el) {
     if (el.value) localStorage.setItem(THEME, el.value); else localStorage.removeItem(THEME);
     document.documentElement.dataset.theme = el.value;
+  },
+  async background(el) {
+    try {
+      await data.chooseBackground(el.value);
+    } catch (err) {
+      settingsSheet(); // shows the one that is still saved
+      throw err;
+    }
+    draw();
   },
 };
 
