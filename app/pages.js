@@ -54,13 +54,19 @@ export function nowPanel(params) {
       ${last ? `<span class="turn">${jump('i', 0, 'Newest book', i > 0)}${arrow('i', i - 1, 'Newer book', i > 0)}<small>${i + 1} of ${books.length}</small>${arrow('i', i + 1, 'Older book', i < last, true)}${jump('i', last, 'Oldest book', i < last, true)}</span>` : ''}</div></div>`;
 }
 
+/** How many books you finished in English and in Vietnamese, with a line that shows the shares. */
+function languageCounts(reads) {
+  const count = (language) => reads.filter(({ book }) => book.language === language).length;
+  const english = count(LANGUAGE.ENGLISH), vietnamese = count(LANGUAGE.VIETNAMESE);
+  const other = reads.length - english - vietnamese;
+  return `<span class="languages"><span class="lang"><span><b class="n">${english}</b><i>in </i>English</span>${other ? `<span><b class="n">${other}</b>other</span>` : ''}<span><b class="n">${vietnamese}</b><i>in </i>Vietnamese</span></span>
+    <span class="split"><i class="c2" style="flex-grow:${english}"></i><i class="c3" style="flex-grow:${other}"></i><i class="c1" style="flex-grow:${vietnamese}"></i></span></span>`;
+}
+
 function yearPanel(params, finished) {
   const thisYear = yearOf(today());
   const year = Number(params.get('y')) || thisYear;
   const reads = readsInYear(finished, year);
-  const count = (language) => reads.filter(({ book }) => book.language === language).length;
-  const english = count(LANGUAGE.ENGLISH), vietnamese = count(LANGUAGE.VIETNAMESE);
-  const other = reads.length - english - vietnamese;
   const months = allMonths.map((m) => reads.filter(({ read }) => monthOf(read.finished_on) === m).length);
   const top = Math.max(1, ...months);
   const mean = meanRating([...new Set(reads.map((r) => r.book))]);
@@ -68,8 +74,7 @@ function yearPanel(params, finished) {
   const opt = (value, label) => `<span class="opt"><b class="n">${value}</b><small>${label}</small></span>`;
   return `<section class="numbers-row"><div class="yr">${arrow('y', year - 1, 'Year before', year > (yearsOf(finished).at(-1) ?? thisYear))}<div><b class="n">${reads.length}</b><small>${goal ? `of ${goal.target} ` : ''}finished in ${year}</small></div>${arrow('y', year + 1, 'Year after', year < thisYear, true)}</div>
     <a class="all" href="${link('stats', { year })}" aria-label="More stats for ${year}">
-      <span><span class="lang"><span><b class="n">${english}</b><i>in </i>English</span>${other ? `<span><b class="n">${other}</b>other</span>` : ''}<span><b class="n">${vietnamese}</b><i>in </i>Vietnamese</span></span>
-        <span class="split"><i class="c2" style="flex-grow:${english}"></i><i class="c3" style="flex-grow:${other}"></i><i class="c1" style="flex-grow:${vietnamese}"></i></span></span>
+      ${languageCounts(reads)}
       <span class="months"><span class="mini">${months.map((n, m) => `<i style="height:${(n / top) * 100}%" data-tip="${monthName(m + 1)}: ${n}"></i>`).join('')}</span><span class="letters">${allMonths.map((m) => `<small>${monthName(m, 'narrow')}</small>`).join('')}</span></span>
       ${opt(mean === null ? '–' : mean.toFixed(1), 'average rating')}${opt(reads.filter(({ book }) => book.format === FORMAT.AUDIOBOOK).length, 'audiobooks')}${opt(state.books.filter((b) => b.status === STATUS.TBR).length, 'to be read')}
       <span class="opt more">More stats</span></a></section>`;
@@ -318,7 +323,7 @@ export function stats(params) {
   const byMonth = allMonths.map((m) => ({ label: monthName(m, 'narrow'), name: monthName(m), reads: reads.filter(({ read }) => monthOf(read.finished_on) === m) }));
   const pages = withPages.reduce((n, { book: b }) => n + b.pages, 0);
   const views = {
-    [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
+    [STATS_VIEW.TIME]: () => `<div class="facts">${tile(reads.length, goal ? `finished of ${goal.target}, ${goalWords(goal, reads.length)}` : 'books finished')}${languageCounts(reads)}${tile(mean === null ? '–' : mean.toFixed(1), 'average rating')}${tile(days === null ? '–' : Math.round(days), 'days per book')}
         ${pages ? tile(pages.toLocaleString('en-US'), `pages, from the ${withPages.length} with a page count`) : ''}</div>
       ${year ? bookPiles(`Finished each month of ${year}`, byMonth) : languageColumns('Finished each year', perYear)}`,
     [STATS_VIEW.BEST]: () => (rated.length ? `<figure class="chart"><figcaption>Your top ${Math.min(TOP, rated.length)}</figcaption><ol class="best">${rated.toSorted(SORTERS[SORT.RATING]).slice(0, TOP).map((b, i) => `<li>${bookLink(b, `${volume(b)}<b class="n">${i + 1}</b><span><strong>${esc(b.title)}</strong><small>★ ${b.rating}</small></span>`)}</li>`).join('')}</ol></figure>
