@@ -14,7 +14,7 @@ Paths are relative to the Book Journal folder (`package.json` name `book-journal
 Run `npm run -s missing -- $ARGUMENTS` (10 when no number was given). It prints JSON: `books` to look up, the `genres` and
 `series` already in the journal, and `left`, how many still need details.
 
-With `gaps` (`/enrich 10 gaps`) it lists books that already have details but no number of pages, or no number in their series.
+With `gaps` (`/enrich 10 gaps`) run `npm run -s missing -- 10 gaps`; the number must come first, or `gaps` is ignored. It lists books that already have details but no number of pages, or no number in their series.
 For those, look up only these two, and write only `id`, `found: true`, `pages`, `seriesName` (as listed) and `seriesNumber`. Always write `found: true` for them, also when you found neither number.
 
 If it says "Not signed in", ask the user to run `! npm run missing` in their own terminal and sign in. Never ask for the password in the chat.
