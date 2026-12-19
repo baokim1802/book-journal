@@ -29,7 +29,7 @@ Try it with `npm start`, then open http://localhost:4341.
 
 ```bash
 npx supabase login
-npx supabase functions deploy book-api --use-api --project-ref <project id>
+npx supabase functions deploy book-api --use-api --remote=<project id>
 ```
 
 The project id is the first part of the Project URL. Shortcuts work after this step.
