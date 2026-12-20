@@ -1,18 +1,21 @@
 // Picks the tiny flowers of the Roses background. theme-roses.css says where they go; here each book, line and button gets its own flower, size and tilt.
-// The choice follows from the text, so a flower stays the same when the page is redrawn.
+// The choice follows from the text, so a flower stays the same when the page is redrawn. Only the books under a quote get new flowers each time you open the app.
 
 const BLOOMS = ['mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
 const STEMS = ['bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'tulip-butter', 'lavender', 'berries', 'bell'];
 const LEAVES = ['leaf', 'fern', 'euca', 'heartleaf', 'tendril', 'single'];
 const LIGHT = ['pale', 'peach', 'butter', 'cream', 'daisy', 'cherry', 'anemone']; // easy to see on a filled button
 const TWIGS = ['twig-1', 'twig-2', 'twig-3', 'twig-4', 'twig-5', 'twig-6'];
-const CARD_BUNCHES = ['garland', 'bunch-1', 'bunch-2', 'bunch-3', 'bunch-4', 'bunch-5', 'bunch-6'];
-const BUNCHES = ['sprig', ...CARD_BUNCHES];
+const BUNCHES = ['sprig', 'garland', 'bunch-1', 'bunch-2', 'bunch-3', 'bunch-4', 'bunch-5', 'bunch-6'];
+// For quotes: no big yellow or purple flowers. Some bunches still have a tiny one.
+const QUOTE_BUNCHES = ['garland', 'bunch-1', 'bunch-2', 'bunch-6'];
+const QUOTE_BLOOMS = ['mini', 'pale', 'dark', 'peach', 'cream', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'berries', 'bell'];
 
 const BOOK = '.vol';
 const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption, .extras blockquote, .quote, .btn, .chip, .arrow, .story > div > small, .again > b, .again strong, .entry, .entry i, .n, .split i, .mini i, .bar i, .stack, .day, .day a';
 const LARGE = '.slide, .side, .best, .again'; // places with large books
 const QUOTED = '.source'; // the book under a quote
+const THIS_VISIT = Math.random(); // another number each time the app is opened
 const BARE_BOOKS = 0.08; // part of the books without flowers
 const SECOND_FLOWER = 0.6; // part of the books with flowers on two opposite corners
 const FLOWER_ON_LINE = 0.45; // part of the dotted lines in the authors list with a flower
@@ -54,7 +57,8 @@ const art = (name) => `var(--${name})`;
 
 /** Puts a bunch or a single flower on one corner of a book. `spot` is a or b: a book has two places for flowers. */
 function plant(book, spot, corner, random, bunch, large) {
-  const name = choose(random, bunch ? BUNCHES : random() < 0.7 ? BLOOMS : [...STEMS, ...LEAVES]);
+  const name = book.closest(QUOTED) ? choose(random, bunch ? QUOTE_BUNCHES : QUOTE_BLOOMS)
+    : choose(random, bunch ? BUNCHES : random() < 0.7 ? BLOOMS : [...STEMS, ...LEAVES]);
   const size = bunch ? between(random, large ? 50 : 42, large ? 68 : 58) : between(random, large ? 18 : 22, large ? 27 : 33);
   book.style.setProperty(`--${spot}`, art(name));
   book.style.setProperty(`--${spot}-at`, bunch ? corner.bunch : corner.bloom);
@@ -86,7 +90,7 @@ function decorate(el, random) {
   set('--any', art(choose(random, random() < 0.4 ? BLOOMS : random() < 0.5 ? STEMS : LEAVES)));
   set('--light', art(choose(random, LIGHT)));
   set('--twig', art(choose(random, TWIGS)));
-  set('--bunch', art(choose(random, CARD_BUNCHES)));
+  set('--bunch', art(choose(random, QUOTE_BUNCHES)));
   set('--tilt', `${between(random, -40, 40).toFixed(0)}deg`);
   set('--along', `${between(random, 8, 85).toFixed(0)}%`);
 }
@@ -105,7 +109,7 @@ function decorateAll(root) {
     const isBook = el.matches(BOOK);
     if (decorated.has(el) || (!isBook && !el.matches(DECORATED))) continue;
     decorated.add(el);
-    const random = randomFrom(`${placeOf(el)} ${el.textContent}`);
+    const random = randomFrom(`${placeOf(el)} ${el.textContent}${isBook && el.closest(QUOTED) ? ` ${THIS_VISIT}` : ''}`);
     if (isBook) decorateBook(el, random); else decorate(el, random);
   }
 }
