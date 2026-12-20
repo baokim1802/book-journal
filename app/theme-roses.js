@@ -18,6 +18,9 @@ const QUOTED = '.source'; // the book under a quote
 const ON_HOME = '.now'; // the big book you are reading
 const TINY_ON_HOME = '.shelf, .numbers-row'; // the row of books and the year in numbers
 const TURN = 'data-odd-turn'; // app.js changes it when the next book comes
+const OPENING = 'pop'; // the animation of a flower that opens
+const CLOSING = 'closing'; // on the boxes whose flowers are closing
+const CLOSING_MS = 1100; // until the last flower has closed: the longest wait and the animation in theme-roses.css
 const WITH_QUOTE = '.slide, .quote'; // the quote and its book together
 const THIS_VISIT = Math.random(); // another number each time the app is opened
 const BARE_BOOKS = 0.08; // part of the books without flowers
@@ -138,13 +141,23 @@ function decorateAll(root) {
   }
 }
 
-/** Gives the tiny flowers on Home to other books and numbers. */
+const isOpening = (box) => box.getAnimations({ subtree: true }).some((animation) => animation.animationName === OPENING);
+let closingTimer;
+/** Closes the tiny flowers on Home and opens others in new places. Flowers that have not finished opening are changed at once. */
 function decorateAgain() {
   turns += 1;
-  for (const box of document.querySelectorAll(TINY_ON_HOME)) {
-    for (const el of box.querySelectorAll('*')) decorated.delete(el);
-    decorateAll(box);
-  }
+  clearTimeout(closingTimer);
+  const boxes = [...document.querySelectorAll(TINY_ON_HOME)];
+  const change = () => {
+    for (const box of boxes) {
+      for (const el of box.querySelectorAll('*')) decorated.delete(el);
+      decorateAll(box);
+      box.classList.remove(CLOSING); // now the new ones open
+    }
+  };
+  if (boxes.some(isOpening)) return change();
+  for (const box of boxes) box.classList.add(CLOSING);
+  closingTimer = setTimeout(change, CLOSING_MS);
 }
 
 // Every page, list and pop-up is written as new HTML, so new elements get their flowers as they arrive, before they are on the screen.

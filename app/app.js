@@ -68,15 +68,16 @@ let shownPage;
 let arrivedAt = 0;
 let shownTurn;
 let turnedAt = 0;
-/** Tells the styles how long ago you came to this page (--arrived) and to this book or quote (--turned), so what grows or blooms there plays once and does not start again when the page is redrawn. */
-function markArrival() {
+/** Tells the styles how long ago you came to this page (--arrived) and to this book or quote (--turned), so what grows or blooms there plays once and does not start again when the page is redrawn. `sliding` is how long the new book or quote takes to slide in. */
+function markArrival(sliding = 0) {
   const now = performance.now();
   const { page, params } = where();
   const turn = [page, params.get('i'), params.get('view')].join(); // not the whole address: another year on Home keeps the book
   if (turn !== shownTurn) {
     shownTurn = turn;
     turnedAt = now;
-    document.documentElement.toggleAttribute('data-odd-turn'); // the tiny flowers on Home change and open again
+    document.documentElement.style.setProperty('--sliding', `${sliding}ms`);
+    document.documentElement.toggleAttribute('data-odd-turn'); // the tiny flowers on Home close, and others open
   }
   document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - now)}ms`);
   document.documentElement.style.setProperty('--turned', `${Math.round(turnedAt - now)}ms`);
@@ -114,7 +115,7 @@ function slideTo(index, duration, forward) {
   const [box, html] = SLIDESHOWS.find(([selector]) => $main.querySelector(selector));
   const old = $main.querySelector('.slide:not(.leaving)');
   setParam('i', index);
-  markArrival();
+  markArrival(duration);
   $main.querySelector(box).outerHTML = html(where().params);
   if (STILL.matches) return;
   const away = forward ? 1 : -1;

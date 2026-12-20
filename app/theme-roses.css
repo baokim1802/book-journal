@@ -4,9 +4,8 @@
   --mini: url(rose-mini.webp); --pale: url(rose-mini-pale.webp); --dark: url(rose-mini-wine.webp); --bud: url(rose-budlet.webp); --leaf: url(rose-leaf.webp); --petal: url(rose-petal.webp); --sprig: url(rose-sprig.webp); --garland: url(rose-corner-classic.webp);
   --peach: url(bloom-rose-peach.webp); --butter: url(bloom-rose-butter.webp); --cream: url(bloom-rose-cream.webp); --lilac: url(bloom-rose-lilac.webp); --daisy: url(bloom-daisy.webp); --daisy-pink: url(bloom-daisy-pink.webp); --cherry: url(bloom-cherry.webp); --wildrose: url(bloom-wildrose.webp); --forget: url(bloom-forget.webp); --anemone: url(bloom-anemone.webp); --pansy: url(bloom-pansy.webp); --tulip-pink: url(bloom-tulip-pink.webp); --tulip-butter: url(bloom-tulip-butter.webp); --lavender: url(bloom-lavender.webp); --berries: url(bloom-berries.webp); --bell: url(bloom-bell.webp); --bud-cream: url(bloom-bud-cream.webp); --bud-peach: url(bloom-bud-peach.webp); --bud-wine: url(bloom-bud-wine.webp); --fern: url(bloom-fern.webp); --euca: url(bloom-euca.webp); --heartleaf: url(bloom-heartleaf.webp); --tendril: url(bloom-tendril.webp); --single: url(bloom-single.webp);
   --bunch-1: url(rose-bunch-1.webp); --bunch-2: url(rose-bunch-2.webp); --bunch-3: url(rose-bunch-3.webp); --bunch-4: url(rose-bunch-4.webp); --bunch-5: url(rose-bunch-5.webp); --bunch-6: url(rose-bunch-6.webp); --twig-1: url(rose-twig.webp); --twig-2: url(rose-twig-2.webp); --twig-3: url(rose-twig-3.webp); --twig-4: url(rose-twig-4.webp); --twig-5: url(rose-twig-5.webp); --twig-6: url(rose-twig-6.webp);
-  --wipe: linear-gradient(90deg, #000 50%, transparent 60%) 0 0 / 250% 100% no-repeat; --ease: cubic-bezier(.45, .1, .4, 1); --open: cubic-bezier(.2, .7, .2, 1); --crawl: crawl; --climb: climb; --pop: pop;
+  --wipe: linear-gradient(90deg, #000 50%, transparent 60%) 0 0 / 250% 100% no-repeat; --ease: cubic-bezier(.45, .1, .4, 1); --open: cubic-bezier(.2, .7, .2, 1); --shut: cubic-bezier(.5, 0, .7, -.5); --crawl: crawl; --climb: climb;
   &[data-odd-visit] { --crawl: crawl-again; --climb: climb-again; }
-  &[data-odd-turn] { --pop: pop-again; }
   --hang: 26px; /* how far the garland hangs below the top bar */
 
   /* ---------- the page ---------- */
@@ -51,7 +50,7 @@
   .shelf::after { content: ''; position: absolute; inset: auto 0 0; height: 30px; background: url(rose-garland.webp) center 0 / 1272px 30px repeat-x; }
 
   /* ---------- home ---------- */
-  /* Home stays calm: the long vine, the garland the books stand on, and a few tiny flowers that open after the big roses. When the next book comes, the tiny ones change places and open again. */
+  /* Home stays calm: the long vine, the garland the books stand on, and a few tiny flowers that open after the big roses. When the next book comes, the tiny ones close, and others open in new places. */
   &:has(.home) #header::after, &:has(.home) #nav::before, &:has(.home) body::after { display: none; }
   .mini i { position: relative; } .mini i::before, .home .opt .n::after { content: ''; position: absolute; background: center / contain no-repeat; }
   .mini i::before { left: 50%; top: -10px; width: 15px; height: 15px; margin-left: -7.5px; background-image: var(--on-month, none); }
@@ -81,9 +80,10 @@
   /* Only the first books of a long list, so a phone does not have to move hundreds of them. */
   .vol::after, .vol::before { --after: 1.4s; } .home { .vol::after, .vol::before, .mini i::before, .split i::after, .n::after { --after: 5s; } }
   :is(.cells, .shelf) > :nth-child(-n + 24) .vol::after, :is(.cells, .shelf) > :nth-child(-n + 24) .vol::before, :is(.slide, .side, .best, .few) .vol::after, :is(.slide, .side, .best) .vol::before { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + var(--after) + var(--later, 0s)) backwards; }
-  /* On Home and Quotes the flowers on the book open as soon as it shows up, every time. */
-  .slide .vol::before, .slide .vol::after { animation-delay: calc(var(--turned) + var(--later, 0s) / 2); } .leaving .vol::before, .leaving .vol::after { animation: none; }
-  .home .shelf .vol::before, .home .shelf .vol::after, .home .mini i::before, .home .split i::after, .home .n::after { animation: var(--pop) .9s cubic-bezier(.3, 1.5, .5, 1) calc(max(var(--arrived) + var(--after), var(--turned)) + var(--later, 0s)) backwards; }
+  /* On Home and Quotes the flowers on the book open when it has almost stopped sliding, so you see them bloom, and close when it leaves. */
+  .slide .vol::before, .slide .vol::after { animation-delay: calc(var(--turned) + var(--sliding, 0s) * .6 + var(--later, 0s) / 2); } .leaving .vol::before, .leaving .vol::after { animation: close .6s var(--shut) forwards; }
+  .home .shelf .vol::before, .home .shelf .vol::after, .home .mini i::before, .home .split i::after, .home .n::after { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(max(var(--arrived) + var(--after), var(--turned)) + var(--later, 0s)) backwards; }
+  .home .closing .vol::before, .home .closing .vol::after, .home .closing .mini i::before, .home .closing .split i::after, .home .closing .n::after { animation: close .7s var(--shut) calc(var(--later, 0s) / 2) forwards; }
 
   /* ---------- quotes ---------- */
   .quote { position: relative; isolation: isolate; } .quote::before { content: ''; position: absolute; z-index: -1; right: 3px; top: 3px; width: 92px; height: 92px; scale: -1 1; background: var(--bunch) center / contain no-repeat; } .quote p { padding-right: 34px; }
@@ -119,7 +119,7 @@
 @keyframes climb { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 156px) 0 0); } }
 @keyframes climb-again { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 156px) 0 0); } }
 @keyframes pop { from { opacity: 0; scale: 0; } }
-@keyframes pop-again { from { opacity: 0; scale: 0; } }
+@keyframes close { to { opacity: 0; scale: 0; } }
 @keyframes bloom { from { opacity: 0; transform: scale(.35) rotate(-14deg); } }
 @keyframes petals { to { transform: translateY(680px); } }
 @media (prefers-reduced-motion: reduce) { [data-background='roses'] :is(*, body)::before, [data-background='roses'] :is(*, body)::after, [data-background='roses'] .vine i { animation: none !important; } }
