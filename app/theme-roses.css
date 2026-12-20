@@ -33,6 +33,7 @@
   .tools { gap: 6px; } .tools .chip { padding: 0 12px 1px; }
   .chip::before { width: 17px; height: 17px; margin: 0 6px 0 -5px; background-image: var(--any, var(--leaf)); }
   .chip[aria-pressed='true']::before, .chip:has(:checked)::before { background-image: var(--on-button, var(--light, var(--pale))); }
+  .chip[data-value='favorites']::before, .btn[data-do='favorites-sheet']::before { background-image: url(heart.webp); } /* your favorites have a heart, also when the list is chosen */
   .arrow { position: relative; } .arrow:not(:disabled)::after { content: ''; position: absolute; right: -5px; bottom: -4px; width: 18px; height: 17px; background: var(--flower, var(--mini)) center / contain no-repeat; transition: rotate .4s; } .arrow:hover::after { rotate: 40deg; } :is(.turn, .yr) .arrow::after { display: none !important; }
   .check input:checked { border-color: transparent; background: var(--mini) center / 26px no-repeat; } .check input:checked::after { display: none; }
 
