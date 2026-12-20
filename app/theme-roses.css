@@ -1,73 +1,62 @@
-/* Roses: little roses, buds, petals and vines all over the app, while this background is chosen. Another background can get a file like this one. */
+/* Roses: little flowers, buds, petals and vines all over the app, while this background is chosen. Another background can get a file like this one.
+   theme-roses.js picks the flowers: --flower, --stem, --any, --twig, --bunch and --light on each element, and --a and --b on each book. */
 [data-background='roses'] {
-  --mini: url(rose-mini.webp); --pale: url(rose-mini-pale.webp); --dark: url(rose-mini-wine.webp); --bud: url(rose-budlet.webp); --leaf: url(rose-leaf.webp); --petal: url(rose-petal.webp); --sprig: url(rose-sprig.webp); --garland: url(rose-corner-classic.webp); --on-button: var(--pale); /* the rose on a filled button */
+  --mini: url(rose-mini.webp); --pale: url(rose-mini-pale.webp); --dark: url(rose-mini-wine.webp); --bud: url(rose-budlet.webp); --leaf: url(rose-leaf.webp); --petal: url(rose-petal.webp); --sprig: url(rose-sprig.webp); --garland: url(rose-corner-classic.webp);
+  --peach: url(bloom-rose-peach.webp); --butter: url(bloom-rose-butter.webp); --cream: url(bloom-rose-cream.webp); --lilac: url(bloom-rose-lilac.webp); --daisy: url(bloom-daisy.webp); --daisy-pink: url(bloom-daisy-pink.webp); --cherry: url(bloom-cherry.webp); --wildrose: url(bloom-wildrose.webp); --forget: url(bloom-forget.webp); --anemone: url(bloom-anemone.webp); --pansy: url(bloom-pansy.webp); --tulip-pink: url(bloom-tulip-pink.webp); --tulip-butter: url(bloom-tulip-butter.webp); --lavender: url(bloom-lavender.webp); --berries: url(bloom-berries.webp); --bell: url(bloom-bell.webp); --bud-cream: url(bloom-bud-cream.webp); --bud-peach: url(bloom-bud-peach.webp); --bud-wine: url(bloom-bud-wine.webp); --fern: url(bloom-fern.webp); --euca: url(bloom-euca.webp); --heartleaf: url(bloom-heartleaf.webp); --tendril: url(bloom-tendril.webp); --single: url(bloom-single.webp);
+  --bunch-1: url(rose-bunch-1.webp); --bunch-2: url(rose-bunch-2.webp); --bunch-3: url(rose-bunch-3.webp); --bunch-4: url(rose-bunch-4.webp); --bunch-5: url(rose-bunch-5.webp); --bunch-6: url(rose-bunch-6.webp); --twig-1: url(rose-twig.webp); --twig-2: url(rose-twig-2.webp); --twig-3: url(rose-twig-3.webp); --twig-4: url(rose-twig-4.webp); --twig-5: url(rose-twig-5.webp); --twig-6: url(rose-twig-6.webp);
   --wipe: linear-gradient(90deg, #000 50%, transparent 60%) 0 0 / 250% 100% no-repeat; --ease: cubic-bezier(.45, .1, .4, 1); --open: cubic-bezier(.2, .7, .2, 1); --crawl: crawl; --climb: climb;
   &[data-odd-visit] { --crawl: crawl-again; --climb: climb-again; }
   --hang: 26px; /* how far the garland hangs below the top bar */
 
   /* ---------- the page ---------- */
   /* Petals fall slowly behind everything. The picture repeats, so the layer moves by one picture and starts again. */
-  body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: url(rose-rain.webp) 0 0 / 760px; opacity: .45; animation: petals 70s linear infinite; }
-  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: url(rose-corner-bl.webp) left 2px bottom 2px / 150px no-repeat, url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .5; animation: var(--climb) 3s var(--ease) backwards; }
+  body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: url(rose-scatter.webp) 0 0 / 1480px 680px, url(rose-rain.webp) 0 0 / 760px 680px; opacity: .5; animation: petals 70s linear infinite; }
+  &:has(.home, .big-quote) body::before { background: url(rose-rain.webp) 0 0 / 760px 680px; opacity: .45; } /* only petals next to the long vine */
+  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: url(rose-corner-bl.webp) left 2px bottom 2px / 150px no-repeat, url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .75; animation: var(--climb) 3s var(--ease) backwards; }
 
   /* ---------- top bar ---------- */
   #header { position: relative; z-index: 4; }
-  #header::after { content: ''; position: absolute; inset: calc(100% - 8px) 0 auto; height: 34px; pointer-events: none; background: url(rose-garland.webp) center 0 / 360px 34px repeat-x; mask: var(--wipe); animation: var(--crawl) 3s var(--ease) backwards; }
+  #header::after { content: ''; position: absolute; inset: calc(100% - 8px) 0 auto; height: 34px; pointer-events: none; background: url(rose-garland.webp) center 0 / 1440px 34px repeat-x; mask: var(--wipe); animation: var(--crawl) 3s var(--ease) backwards; }
   #name::before, #name::after { content: ''; display: inline-block; width: 28px; height: 24px; margin: 0 8px; vertical-align: -1px; background: var(--mini) center / contain no-repeat; }
   #nav a, #to-stats { position: relative; }
-  :is(#nav a, #to-stats)[aria-current]::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 19px; height: 16px; margin-left: -9.5px; background: var(--mini) center / contain no-repeat; }
+  :is(#nav a, #to-stats)[aria-current]::after { content: ''; position: absolute; left: 50%; bottom: -8px; width: 19px; height: 16px; margin-left: -9.5px; background: var(--flower, var(--mini)) center / contain no-repeat; }
   .page, .book { padding-top: var(--hang); }
 
   /* ---------- titles ---------- */
-  .top h1::after, .book h1::after, dialog header h2::after { content: ''; display: inline-block; width: 70px; height: 25px; margin-left: 10px; vertical-align: -1px; background: url(rose-twig.webp) center / contain no-repeat; }
-  .extras h2::before, figcaption::before { content: ''; display: inline-block; width: 14px; height: 20px; margin-right: 8px; vertical-align: -3px; background: var(--bud) center / contain no-repeat; }
+  .top h1::after, .book h1::after, dialog header h2::after { content: ''; display: inline-block; width: 98px; height: 35px; margin-left: 12px; vertical-align: -5px; background: var(--twig, var(--twig-1)) center / contain no-repeat; }
+  .extras h2::before, figcaption::before { content: ''; display: inline-block; width: 20px; height: 22px; margin-right: 7px; vertical-align: -4px; background: var(--any, var(--bud)) center / contain no-repeat; }
   :is(.empty, .loading)::before { content: ''; display: block; width: 150px; height: 150px; margin: 0 auto 14px; background: url(rose-wreath.webp) center / contain no-repeat; }
 
   /* ---------- buttons and fields ---------- */
-  .btn::before, .chip::before { content: ''; flex: none; width: 21px; height: 18px; margin: 0 7px 0 -6px; background: var(--bud) center / contain no-repeat; }
-  .btn.primary::before, .btn[aria-pressed='true']::before { background-image: var(--on-button); }
+  .btn::before, .chip::before { content: ''; flex: none; width: 21px; height: 20px; margin: 0 7px 0 -6px; background: var(--stem, var(--bud)) center / contain no-repeat; }
+  .btn.primary::before, .btn[aria-pressed='true']::before { background-image: var(--on-button, var(--light, var(--pale))); }
   .tools { gap: 6px; } .tools .chip { padding: 0 12px 1px; }
-  .chip::before { width: 16px; height: 14px; margin: 0 6px 0 -5px; background-image: var(--leaf); }
-  .chip[aria-pressed='true']::before, .chip:has(:checked)::before { background-image: var(--on-button); }
-  .arrow { position: relative; } .arrow:not(:disabled)::after { content: ''; position: absolute; right: -5px; bottom: -4px; width: 18px; height: 15px; background: var(--mini) center / contain no-repeat; transition: rotate .4s; } .arrow:hover::after { rotate: 40deg; } :is(.turn, .yr) .arrow::after { display: none !important; }
+  .chip::before { width: 17px; height: 17px; margin: 0 6px 0 -5px; background-image: var(--any, var(--leaf)); }
+  .chip[aria-pressed='true']::before, .chip:has(:checked)::before { background-image: var(--on-button, var(--light, var(--pale))); }
+  .arrow { position: relative; } .arrow:not(:disabled)::after { content: ''; position: absolute; right: -5px; bottom: -4px; width: 18px; height: 17px; background: var(--flower, var(--mini)) center / contain no-repeat; transition: rotate .4s; } .arrow:hover::after { rotate: 40deg; } :is(.turn, .yr) .arrow::after { display: none !important; }
   .check input:checked { border-color: transparent; background: var(--mini) center / 26px no-repeat; } .check input:checked::after { display: none; }
 
   /* ---------- books ---------- */
-  /* A sprig lies over the corner of each book and reaches a little past its edge. */
-  .vol::after { content: ''; position: absolute; right: -5%; bottom: -4%; width: 44%; aspect-ratio: 1; pointer-events: none; background: var(--sprig) center / contain no-repeat; transform: translateZ(1px); }
-  .slide .vol::before { content: ''; position: absolute; z-index: 1; left: -6%; top: -4%; width: 56%; aspect-ratio: 1; pointer-events: none; background: url(rose-corner-tl.webp) center / contain no-repeat; transform: translateZ(1px); }
-  .cells:not(.shelves) > :nth-child(3n + 2) .vol::after { bottom: auto; top: -4%; transform: translateZ(1px) scaleY(-1); }
-  .cells:not(.shelves) > :nth-child(3n) .vol::after { width: 30%; right: -7%; bottom: -3%; aspect-ratio: 28 / 24; background-image: var(--mini); }
-  /* Larger books also have a garland on the top left corner. */
-  :is(.best, .side, .again) .vol::before { content: ''; position: absolute; z-index: 1; left: -6%; top: -4%; width: 62%; aspect-ratio: 1; pointer-events: none; background: var(--garland) center / contain no-repeat; transform: translateZ(1px); }
-  .best > :nth-child(even) .vol::before { width: 40%; background-image: var(--sprig); transform: translateZ(1px) scale(-1); }
-  /* On the shelf and in the library seven looks take turns, so books next to each other differ and their flowers do not touch. */
-  :is(.shelf, .shelves) {
-    .vol::after { inset: auto -5% -2% auto; width: 36%; aspect-ratio: 1; background-image: var(--sprig); transform: translateZ(1px); }
-    > :nth-child(7n + 1) .vol::before { content: ''; position: absolute; z-index: 1; left: -5%; top: -3%; width: 50%; aspect-ratio: 1; pointer-events: none; background: var(--garland) center / contain no-repeat; transform: translateZ(1px); }
-    > :nth-child(7n + 2) .vol::after { inset: -3% auto auto -5%; width: 60%; background-image: var(--garland); }
-    > :nth-child(7n + 3) .vol::after { inset: -4% -5% auto auto; width: 25%; aspect-ratio: 28 / 24; background-image: var(--pale); }
-    > :nth-child(7n + 4) .vol::after { width: 26%; aspect-ratio: 28 / 24; background-image: var(--dark); }
-    > :nth-child(7n + 5) .vol::after { inset: -4% auto auto -7%; width: 28%; aspect-ratio: 28 / 24; background-image: var(--mini); }
-    > :nth-child(7n + 6) .vol::after { inset: -3% -5% auto auto; transform: translateZ(1px) scaleY(-1); }
-    > :nth-child(7n) .vol::after { right: -2%; width: 15%; aspect-ratio: 20 / 28; background-image: var(--bud); }
-  }
-  .pile > :not(:last-child) .vol::after { display: none; }
-  .unread .vol::after { opacity: .5; }
-  .shelf::after { content: ''; position: absolute; inset: auto 0 0; height: 30px; background: url(rose-garland.webp) center 0 / 318px 30px repeat-x; }
+  /* Each book has two places for flowers, a and b, on different corners. They reach a little past the edge. A book without flowers has none of these names. */
+  .vol::before, .vol::after { content: ''; position: absolute; z-index: 1; aspect-ratio: 1; pointer-events: none; background: center / contain no-repeat; }
+  .vol::before { inset: var(--a-at); width: var(--a-size, 0); background-image: var(--a, none); transform: translateZ(1px) var(--a-turn, scale(1)); }
+  .vol::after { inset: var(--b-at); width: var(--b-size, 0); background-image: var(--b, none); transform: translateZ(1px) var(--b-turn, scale(1)); }
+  .unread .vol::before, .unread .vol::after { opacity: .7; }
+
+  .story > div > small::after, .again strong::after { content: ''; display: inline-block; margin-left: 8px; background: center / contain no-repeat; }
+  .story > div > small::after, .again strong::after { width: 56px; height: 20px; vertical-align: -4px; background-image: var(--twig); }
+  .again > b { position: relative; } .again > b::after { content: ''; position: absolute; left: var(--along); top: 0; width: 28px; height: 28px; rotate: var(--tilt); background: var(--flower) center / contain no-repeat; }
+  .shelf::after { content: ''; position: absolute; inset: auto 0 0; height: 30px; background: url(rose-garland.webp) center 0 / 1272px 30px repeat-x; }
 
   /* ---------- home ---------- */
   /* Home stays calm: the long vine, the garland the books stand on, and a few tiny flowers that open after the big roses. */
   &:has(.home) #header::after, &:has(.home) #nav::before, &:has(.home) body::after { display: none; }
-  .now .slide .vol::before { width: 74%; background-image: var(--garland); }
   .mini i { position: relative; } .mini i::before, .home .opt .n::after { content: ''; position: absolute; background: center / contain no-repeat; }
-  .mini i[style='height:100%']::before { left: 50%; top: -9px; width: 18px; height: 15px; margin-left: -9px; background-image: var(--mini); }
-  .mini i[style='height:0%']::before { left: 50%; bottom: 0; width: 12px; height: 17px; margin-left: -6px; background-image: var(--bud); } /* a month without books */
-  .mini i:nth-child(5n + 2):not([style='height:0%'], [style='height:100%'])::before { left: 50%; top: -7px; width: 11px; height: 9px; margin-left: -5px; background-image: var(--leaf); }
-  .yr .n, .home .opt .n { position: relative; width: fit-content; } .yr .n::after { content: ''; position: absolute; right: -20px; top: 4px; width: 23px; height: 20px; background: var(--mini) center / contain no-repeat; }
-  .home .opt:nth-of-type(3) .n::after { right: -15px; top: -2px; width: 11px; height: 16px; background-image: var(--bud); }
-  .home .opt:nth-of-type(4) .n::after { right: -16px; top: 1px; width: 14px; height: 12px; background-image: var(--pale); }
-  .home .opt:nth-of-type(5) .n::after { right: -14px; top: 2px; width: 13px; height: 11px; background-image: var(--leaf); }
+  .mini i[style='height:100%']::before { left: 50%; top: -9px; width: 18px; height: 15px; margin-left: -9px; background-image: var(--flower); }
+  .mini i[style='height:0%']::before { left: 50%; bottom: 0; width: 12px; height: 17px; margin-left: -6px; background-image: var(--stem); } /* a month without books */
+  .mini i:nth-child(5n + 2):not([style='height:0%'], [style='height:100%'])::before { left: 50%; top: -7px; width: 11px; height: 11px; margin-left: -5px; background-image: var(--any); }
+  .yr .n, .home .opt .n { position: relative; width: fit-content; } .yr .n::after { content: ''; position: absolute; right: -20px; top: 4px; width: 23px; height: 22px; background: var(--flower) center / contain no-repeat; }
+  .home .opt:nth-of-type(n + 3) .n::after { right: -17px; top: 0; width: 15px; height: 16px; rotate: var(--tilt); background-image: var(--any); }
 
   /* ---------- the long vine on Home and Quotes ---------- */
   /* When you come to the page the vine crawls in from the left and the thin one follows it. Then the leaves come, the small rose opens, and the big rose blooms last. */
@@ -90,33 +79,32 @@
   /* ---------- tiny flowers open ---------- */
   /* Only the first books of a long list, so a phone does not have to move hundreds of them. */
   .vol::after, .vol::before { --after: 1.4s; } .home { .vol::after, .vol::before, .mini i::before, .split i::after, .n::after { --after: 5s; } }
-  :is(.cells, .shelf) > :nth-child(3n + 2) { --later: .25s; } :is(.cells, .shelf) > :nth-child(3n) { --later: .5s; }
   :is(.cells, .shelf) > :nth-child(-n + 24) .vol::after, :is(.cells, .shelf) > :nth-child(-n + 24) .vol::before, :is(.slide, .side, .best, .few) .vol::after, :is(.slide, .side, .best) .vol::before { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + var(--after) + var(--later, 0s)) backwards; }
   .home .mini i::before, .home .split i::after, .home .n::after { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + var(--after) + .6s) backwards; }
 
   /* ---------- quotes ---------- */
-  .quote { background: url(rose-corner-tr.webp) right 4px top 4px / 92px no-repeat, var(--panel); } .quote p { padding-right: 34px; }
-  .extras blockquote { padding-left: 26px; background: var(--petal) 0 5px / 16px no-repeat; }
+  .quote { position: relative; isolation: isolate; } .quote::before { content: ''; position: absolute; z-index: -1; right: 3px; top: 3px; width: 92px; height: 92px; scale: -1 1; background: var(--bunch) center / contain no-repeat; } .quote p { padding-right: 34px; }
+  .extras blockquote { padding-left: 26px; background: var(--any, var(--petal)) 0 5px / 18px no-repeat; }
 
   /* ---------- flowers, stats and calendar ---------- */
   .flower { mix-blend-mode: normal; } /* roses keep their own colors on the paper */
   /* the two languages, on Home and in Stats */
   .lang .n, .split i { position: relative; } .lang .n::after, .split i::after { content: ''; position: absolute; background: center / contain no-repeat; }
-  .lang .n::after { right: -14px; top: -1px; width: 14px; height: 12px; background-image: var(--mini); } .lang > :last-child .n::after { width: 10px; height: 14px; right: -12px; top: -3px; background-image: var(--bud); }
-  .split i:first-child::after { right: -9px; top: -4px; width: 18px; height: 15px; background-image: var(--pale); } .split i:last-child::after { right: -4px; top: -6px; width: 13px; height: 11px; background-image: var(--leaf); } .split i[style='flex-grow:0']::after { display: none; }
-  .tile .n { position: relative; width: fit-content; } .tile .n::after { content: ''; position: absolute; right: -23px; top: 3px; width: 21px; height: 18px; background: var(--pale) center / contain no-repeat; } .tile:nth-of-type(even) .n::after { right: -17px; top: 0; width: 13px; height: 18px; background-image: var(--bud); }
+  .lang .n::after { right: -14px; top: -2px; width: 14px; height: 14px; background-image: var(--any); }
+  .split i:first-child::after { right: -9px; top: -4px; width: 18px; height: 17px; background-image: var(--flower); } .split i:last-child::after { right: -4px; top: -6px; width: 14px; height: 14px; background-image: var(--stem); } .split i[style='flex-grow:0']::after { display: none; }
+  .tile .n { position: relative; width: fit-content; } .tile .n::after { content: ''; position: absolute; right: -23px; top: 3px; width: 22px; height: 22px; rotate: var(--tilt); background: var(--any) center / contain no-repeat; }
   /* a rose on every rating, and one growing where there are no books */
-  .cols:not(.piles, .years) { padding-top: 34px; .stack { position: relative; } .stack::before { content: ''; position: absolute; left: 50%; top: -12px; width: 24px; height: 20px; translate: -50%; background: var(--mini) center / contain no-repeat; } .col:has(.stack i) b { translate: 0 -12px; }
-    .stack:empty::before { top: auto; bottom: 0; width: 17px; height: 15px; background-image: var(--pale); } .col:nth-child(3n + 1) .stack:empty::before { width: 14px; height: 20px; background-image: var(--bud); } .col:nth-child(3n) .stack:empty::before { width: 15px; height: 12px; background-image: var(--leaf); } }
-  .bar i { position: relative; } .bar i::after { content: ''; position: absolute; right: -10px; top: 50%; width: 21px; height: 18px; margin-top: -10px; background: var(--mini) center / contain no-repeat; }
-  .bar:nth-child(even) i::after { background-image: var(--dark); }
-  .score .n::before { content: ''; display: inline-block; width: 35px; height: 30px; margin-right: 8px; background: var(--mini) center / contain no-repeat; }
-  .entry::before { content: ''; align-self: center; flex: none; width: 13px; height: 11px; background: var(--leaf) center / contain no-repeat; } .entry:hover::before { background-image: var(--mini); }
-  .day a { position: relative; } .day a::after { content: ''; position: absolute; right: -6px; bottom: -4px; width: 18px; height: 15px; background: var(--pale) center / contain no-repeat; }
-  .day { position: relative; } .day.today::after { content: ''; position: absolute; right: 2px; top: 2px; width: 28px; height: 24px; background: var(--mini) center / contain no-repeat; } .day.busy:not(.today)::after { content: ''; position: absolute; right: 4px; top: 5px; width: 12px; height: 12px; background: var(--petal) center / contain no-repeat; }
+  .cols:not(.piles, .years) { padding-top: 34px; .stack { position: relative; } .stack::before { content: ''; position: absolute; left: 50%; top: -12px; width: 24px; height: 22px; translate: -50%; background: var(--flower) center / contain no-repeat; } .col:has(.stack i) b { translate: 0 -12px; }
+    .stack:empty::before { top: auto; bottom: 0; width: 18px; height: 20px; background-image: var(--stem); } }
+  .bar i { position: relative; } .bar i::after { content: ''; position: absolute; right: -10px; top: 50%; width: 21px; height: 21px; margin-top: -10px; rotate: var(--tilt); background: var(--flower) center / contain no-repeat; }
+  .score .n::before { content: ''; display: inline-block; width: 35px; height: 32px; margin-right: 8px; background: var(--flower) center / contain no-repeat; }
+  .entry::before { content: ''; align-self: center; flex: none; width: 20px; height: 20px; rotate: var(--tilt); background: var(--any) center / contain no-repeat; } .entry:hover::before { background-image: var(--flower); }
+  .entry i { position: relative; } .entry i::after { content: ''; position: absolute; left: var(--along); bottom: -7px; width: 15px; height: 15px; rotate: var(--tilt); background: var(--flower) center / contain no-repeat; }
+  .day a { position: relative; } .day a::after { content: ''; position: absolute; right: -6px; bottom: -4px; width: 18px; height: 18px; background: var(--flower) center / contain no-repeat; }
+  .day { position: relative; } .day.today::after { content: ''; position: absolute; right: 2px; top: 2px; width: 28px; height: 26px; background: var(--flower) center / contain no-repeat; } .day.busy:not(.today)::after { content: ''; position: absolute; right: 4px; top: 4px; width: 14px; height: 14px; rotate: var(--tilt); background: var(--any) center / contain no-repeat; }
 
   /* ---------- pop-ups and sign-in ---------- */
-  dialog header { margin: 0 -32px; padding: 42px 32px 6px; background: url(rose-garland.webp) center 4px / 360px 34px repeat-x, var(--panel); }
+  dialog header { margin: 0 -32px; padding: 42px 32px 6px; background: url(rose-garland.webp) center 4px / 1440px 34px repeat-x, var(--panel); }
   #ask, .signin { background: url(rose-corner-tl.webp) 4px 4px / 92px no-repeat, url(rose-corner-br.webp) right 4px bottom 4px / 92px no-repeat, var(--panel); } #ask { padding-top: 58px; padding-bottom: 46px; } .signin { padding: 64px 44px; }
   #toast::before { content: ''; display: inline-block; width: 21px; height: 18px; margin: 0 8px 0 -6px; vertical-align: -4px; background: var(--pale) center / contain no-repeat; }
 }
@@ -134,16 +122,18 @@
 @media (max-width: 800px) { [data-background='roses'] {
   --hang: 22px;
   #header { position: fixed; z-index: 5; }
-  #header::after { background-size: 265px 25px; height: 25px; inset-block-start: calc(100% - 6px); }
-  #nav::before { content: ''; position: absolute; inset: auto 0 calc(100% - 7px); height: 20px; pointer-events: none; background: url(rose-garland-up.webp) center bottom / 212px 20px repeat-x; mask: var(--wipe); animation: var(--crawl) 3s var(--ease) backwards; }
+  #header::after { background-size: 1060px 25px; height: 25px; inset-block-start: calc(100% - 6px); }
+  #nav::before { content: ''; position: absolute; inset: auto 0 calc(100% - 7px); height: 20px; pointer-events: none; background: url(rose-garland-up.webp) center bottom / 848px 20px repeat-x; mask: var(--wipe); animation: var(--crawl) 3s var(--ease) backwards; }
   #name::before { width: 21px; height: 18px; margin: 0 6px 0 0; } #name::after { display: none; }
   body::after { display: none; } /* the menu is there */
   .home { padding-top: 14px; }
+  .cells:is(.sets, .agains) { padding-top: 10px; } /* room for the flowers on top of the first books */
+  .again strong::after { width: 18px; height: 15px; margin-left: 5px; vertical-align: -1px; background-image: var(--flower); } /* a twig would not fit next to the title */
   .top h1::after { width: 48px; height: 17px; margin-left: 6px; } .top:has(.btn, .arrow) h1::after { display: none; } /* no room next to buttons */
-  .btn { overflow: visible; } .btn::before { position: absolute; left: 0; top: -7px; width: 23px; height: 20px; margin: 0; background-image: var(--mini); } /* on the corner, so the button stays as narrow as it was */
+  .btn { overflow: visible; } .btn::before { position: absolute; left: 0; top: -7px; width: 23px; height: 20px; margin: 0; background-image: var(--flower, var(--mini)); } /* on the corner, so the button stays as narrow as it was */
   #nav [aria-current]::after { bottom: -3px; }
   .now > .vine { inset-block: -8%; opacity: calc(var(--faint) * .8); } .now > .vine > div { top: 0; height: 100%; }
   .big-quote > .vine { bottom: 6px; height: min(121vw * 650 / 1400, 30vh - 40px); }
-  .shelf::after { height: 20px; background-size: 212px 20px; }
+  .shelf::after { height: 20px; background-size: 848px 20px; }
   dialog header { margin: 0 -20px; padding: 40px 20px 6px; }
 } }
