@@ -1,4 +1,5 @@
 // Small building blocks shared by all pages.
+import { favoritesTitle } from './data.js';
 import { STATUS, STATUS_LABEL } from './rules.js';
 import { daysBetween, lastFinished, timesRead, today } from './stats.js';
 
@@ -71,16 +72,22 @@ function whenRead(book) {
   return showDay(lastFinished(book)) + (times > 1 ? `, read ${times} times` : '');
 }
 
-const heart = '<i class="heart" role="img" aria-label="Read with Alex"></i>';
-/** Hearts that float up behind a book you read with Alex: small ones far away and larger ones in front. */
+export const heart = () => `<i class="heart" role="img" aria-label="${esc(favoritesTitle())}"></i>`;
+/** Hearts that float up behind a book in your favorites list: small ones far away and larger ones in front. */
 const floatingHearts = '<span class="hearts" aria-hidden="true"><i></i><i></i></span>';
-const cornerHearts = '<i class="corner-hearts" aria-hidden="true"></i>';
+export const cornerHearts = '<span class="corner-hearts" aria-hidden="true"><i></i><i></i><i></i></span>';
+/** The envelope your favorites come out of. The back and the flap are behind the books, the pocket is in front of them. */
+export const envelope = `<div class="envelope" aria-hidden="true">
+  <svg class="inside" viewBox="0 0 200 124"><rect x="1" y="1" width="198" height="122" rx="9"/></svg>
+  <svg class="flap" viewBox="0 0 200 84"><path d="M3 84 90 7q10-8 20 0l87 77z"/></svg>
+  <svg class="pocket" viewBox="0 0 200 124"><path d="M1 8q0-8 7-3l82 54q10 7 20 0l82-54q7-5 7 3v106q0 9-9 9H10q-9 0-9-9z"/><path class="fold" d="M5 120 78 52M195 120l-73-68"/></svg>
+  <i class="seal"></i></div>`;
 
 /** A book with its details next to the cover. `note` is an extra first line; `when` replaces the reading date. */
-export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${book.with_alex ? floatingHearts + volume(book, cornerHearts) : volume(book)}<span class="info">
-  ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}${book.with_alex ? heart : ''}</strong><small>${esc(book.authors.join(', '))}</small>
+export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${book.favorite ? floatingHearts + volume(book, cornerHearts) : volume(book)}<span class="info">
+  ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}${book.favorite ? heart() : ''}</strong><small>${esc(book.authors.join(', '))}</small>
   <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}<span>${esc(when)}</span></small>
-  <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, book.with_alex ? 'card with-alex' : 'card');
+  <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, book.favorite ? 'card favorite' : 'card');
 
 const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6', FIRST: 'M8 2 2 8l6 6M14 2 8 8l6 6', LAST: 'm2 2 6 6-6 6m6-12 6 6-6 6' };
 /** A round < or > button that sets `name` in the address to `value`. */

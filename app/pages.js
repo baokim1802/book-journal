@@ -1,12 +1,12 @@
 // The pages. Each one returns its HTML from the journal in memory; app.js handles the taps.
 // Long lists are described by `listOf`, and app.js shows as many entries as fit on the screen.
 import { bars, bookPiles, columns, languageColumns } from './charts.js';
-import { BACKGROUND, background, bookById, isLookingUp, reading, state } from './data.js';
+import { BACKGROUND, background, bookById, favoritesTitle, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
-import { SHELVES, arrow, bookLink, card, chips, cover, empty, esc, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
+import { SHELVES, arrow, bookLink, card, chips, cornerHearts, cover, empty, esc, heart, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
 
-const FAVORITE_RATING = 9; // a book with this rating or more is a favorite
+const TOP_RATING = 9; // a book with this rating or more is top rated
 const TOP = 5;
 const STATS_VIEW = { TIME: 'time', BEST: 'best-books', TASTE: 'taste' }; // also the style of each view in style.css
 const ON_THE_SHELF = 24; // more than fits on one line; the rest is cut off
@@ -17,9 +17,9 @@ const LONG_QUOTE = 260; // letters
 const MEDIUM_QUOTE = 150;
 const ALL_YEARS = 'all';
 const SORT = { NEWEST: 'newest', RATING: 'rating', TITLE: 'title', AUTHOR: 'author' };
-const SHELF = { ...STATUS, FAVORITES: 'favorites' };
-export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', ALEX: 'alex', AUTHORS: 'authors' };
-const KIND_LABEL = { [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.ALEX]: 'Read with Alex', [KIND.AUTHORS]: 'Authors' };
+const SHELF = { ...STATUS, TOP_RATED: 'top-rated' };
+export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', FAVORITES: 'favorites', AUTHORS: 'authors' };
+const kindLabels = () => ({ [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.FAVORITES]: favoritesTitle(), [KIND.AUTHORS]: 'Authors' });
 const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' };
 
 const allMonths = Array.from({ length: MONTHS_IN_YEAR }, (_, i) => i + 1);
@@ -108,7 +108,7 @@ const SORTERS = {
   [SORT.TITLE]: (a, b) => a.title.localeCompare(b.title, 'vi'),
   [SORT.AUTHOR]: (a, b) => (a.authors[0] ?? '\uffff').localeCompare(b.authors[0] ?? '\uffff', 'vi'),
 };
-const onShelf = (b, shelf) => (shelf === SHELF.FAVORITES ? b.rating >= FAVORITE_RATING : b.status === shelf);
+const onShelf = (b, shelf) => (shelf === SHELF.TOP_RATED ? b.rating >= TOP_RATING : b.status === shelf);
 const matches = (b, q) => plain([b.title, b.original_title, ...b.authors, ...b.main_characters, ...b.genres, b.series?.name].join(' ')).includes(plain(q));
 /** What each filter in the address checks. */
 const FILTERS = {
@@ -121,8 +121,8 @@ const FILTERS = {
   year: (b, v) => b.reads.some((r) => r.finished_on && yearOf(r.finished_on) === Number(v)),
 };
 const SORT_LABEL = { [SORT.NEWEST]: 'Newest first', [SORT.RATING]: 'Best rated', [SORT.TITLE]: 'By title', [SORT.AUTHOR]: 'By author' };
-/** The order when you did not choose one: favorites start with the best rated. */
-const usualSort = (params) => (params.get('shelf') === SHELF.FAVORITES ? SORT.RATING : SORT.NEWEST);
+/** The order when you did not choose one: Top rated starts with the best rated. */
+const usualSort = (params) => (params.get('shelf') === SHELF.TOP_RATED ? SORT.RATING : SORT.NEWEST);
 const libraryBooks = (params) => state.books
   .filter((b) => Object.entries(FILTERS).every(([name, test]) => !params.get(name) || test(b, params.get(name))))
   .sort(SORTERS[params.get('sort')] ?? SORTERS[usualSort(params)]);
@@ -130,7 +130,7 @@ const libraryBooks = (params) => state.books
 export function library(params) {
   const shelf = params.get('shelf') ?? '';
   const author = params.get('author');
-  const shelves = [['', 'All'], ...SHELVES, [SHELF.FAVORITES, 'Favorites']].filter(([id]) => id !== SHELF.STOPPED || state.books.some((b) => b.status === STATUS.STOPPED));
+  const shelves = [['', 'All'], ...SHELVES, [SHELF.TOP_RATED, 'Top rated']].filter(([id]) => id !== SHELF.STOPPED || state.books.some((b) => b.status === STATUS.STOPPED));
   const filter = (name, label, values) => `<select data-filter="${name}" aria-label="${label}"><option value="">${label}</option>${values.map(([v, text]) => `<option value="${esc(v)}" ${params.get(name) === String(v) ? 'selected' : ''}>${esc(text)}</option>`).join('')}</select>`;
   const names = (key) => tally(state.books.flatMap((b) => b[key] ?? [])).map(([v]) => [v, v]);
   return listPage(`<h1>Library</h1><input type="search" data-filter="q" placeholder="Title, author or character" aria-label="Search" value="${esc(params.get('q') ?? '')}">`,
@@ -199,7 +199,7 @@ const COLLECTIONS = {
   [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 285, rowHeight: 200, spread: true, none: 'No favorite characters yet.' }),
   [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
-  [KIND.ALEX]: () => ({ look: 'shelves', items: state.books.filter((b) => b.with_alex).sort(newestFirst), cell: (b) => card(b), minWidth: 285, rowHeight: 118, none: 'No books yet. Press "Choose books" to pick the ones you read with Alex.' }),
+  [KIND.FAVORITES]: () => ({ look: 'shelves favorites', fromEnvelope: true, items: state.books.filter((b) => b.favorite).sort(newestFirst), cell: (b) => card(b), minWidth: 285, rowHeight: 118, none: 'No books yet. Press "Choose books" to pick them.' }),
   [KIND.AUTHORS]: () => ({
     look: 'index', items: tally(state.books.flatMap((b) => b.authors)).map(([name]) => ({ name, books: state.books.filter((b) => b.authors.includes(name)) })), cell: authorCell, minWidth: 320, rowHeight: 24, none: 'No authors yet.',
   }),
@@ -208,9 +208,9 @@ const kindOf = (params) => (COLLECTIONS[params.get('kind')] ? params.get('kind')
 
 export function collections(params) {
   const kind = kindOf(params);
-  const add = { [KIND.SERIES]: ['edit-series', 'Add a series'], [KIND.CHARACTERS]: ['edit-character', 'Add a character'], [KIND.ALEX]: ['alex-sheet', 'Choose books'] }[kind];
+  const add = { [KIND.SERIES]: ['edit-series', 'Add a series'], [KIND.CHARACTERS]: ['edit-character', 'Add a character'], [KIND.FAVORITES]: ['favorites-sheet', 'Choose books'] }[kind];
   return listPage(`<h1>Collections</h1>${add ? `<button class="btn primary" data-do="${add[0]}">${add[1]}</button>` : ''}`,
-    `<div class="tools">${Object.entries(KIND_LABEL).map(([id, label]) => chip('kind', id, label, id === kind)).join('')}</div>`);
+    `<div class="tools">${Object.entries(kindLabels()).map(([id, label]) => chip('kind', id, label, id === kind)).join('')}</div>`);
 }
 
 export function series(id) {
@@ -287,9 +287,9 @@ export function book(id) {
   ].filter(([, v]) => v);
   const twins = b.work_id ? state.books.filter((x) => x.work_id === b.work_id && x.id !== b.id) : [];
   const people = state.characters.filter((c) => c.book_id === b.id);
-  return `<article class="book">
-    ${back}<div class="side">${volume(b)}<button class="btn" data-do="cover" data-id="${b.id}">Change cover</button></div>
-    <div><h1>${esc(b.title)}</h1><p class="by">${b.authors.map((name) => `<a href="${esc(link('library', { author: name }))}">${esc(name)}</a>`).join(', ')}</p>
+  return `<article class="${b.favorite ? 'book favorite-book' : 'book'}">
+    ${back}<div class="side">${b.favorite ? volume(b, cornerHearts) : volume(b)}<button class="btn" data-do="cover" data-id="${b.id}">Change cover</button></div>
+    <div><h1>${esc(b.title)}${b.favorite ? heart() : ''}</h1><p class="by">${b.authors.map((name) => `<a href="${esc(link('library', { author: name }))}">${esc(name)}</a>`).join(', ')}</p>
       <div class="row"><select data-do-change="shelf" data-id="${b.id}" aria-label="Shelf">${SHELVES.map(([v, l]) => `<option value="${v}" ${v === b.status ? 'selected' : ''}>${l}</option>`).join('')}</select>
         ${b.status === STATUS.READING ? `<button class="btn primary" data-do="finish" data-id="${b.id}">Mark as finished</button>` : ''}
         <button class="btn" data-do="edit" data-id="${b.id}">Edit</button></div>

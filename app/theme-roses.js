@@ -13,7 +13,7 @@ const BOOK = '.vol';
 const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption, .extras blockquote, .quote, .btn, .chip, .arrow, .story > div > small, .again > b, .again strong, .entry, .entry i, .n, .split i, .mini i, .bar i, .stack, .day, .day a';
 const LARGE = '.slide, .side, .best, .again'; // places with large books
 const BARE_BOOKS = 0.08; // part of the books without flowers
-const SECOND_FLOWER = 0.6; // part of the books with flowers on two corners
+const SECOND_FLOWER = 0.6; // part of the books with flowers on two opposite corners
 const FLOWER_ON_LINE = 0.45; // part of the dotted lines in the authors list with a flower
 
 // For each corner: where a bunch goes, where a single flower goes, and how to turn a bunch, which is drawn for the top left.
@@ -24,7 +24,7 @@ const CORNERS = {
   bottomRight: { bunch: 'auto -6% -4% auto', bloom: 'auto -10% -5% auto', turn: 'scale(-1, -1)' },
 };
 const LEFT = [CORNERS.topLeft, CORNERS.bottomLeft];
-const RIGHT = [CORNERS.topRight, CORNERS.bottomRight];
+const OPPOSITE = [[CORNERS.topLeft, CORNERS.bottomRight], [CORNERS.topRight, CORNERS.bottomLeft]]; // two flowers never share a side
 const SPRIG_TURN = ' rotate(180deg)'; // the sprig is the only bunch drawn for the bottom right
 
 /** Numbers from 0 to 1 that look random but are always the same for the same text. */
@@ -61,6 +61,7 @@ function plant(book, spot, corner, random, bunch, large) {
 }
 
 function decorateBook(book, random) {
+  if (book.querySelector('.corner-hearts')) return; // the hearts are enough
   const large = Boolean(book.closest(LARGE));
   book.style.setProperty('--later', `${between(random, 0, 0.8).toFixed(2)}s`);
   if (book.closest('.pile > :not(:last-child)')) { // the next book covers its right side
@@ -68,9 +69,8 @@ function decorateBook(book, random) {
     return;
   }
   if (!large && random() < BARE_BOOKS) return;
-  const left = book.closest('.with-alex') ? CORNERS.topLeft : pick(random, LEFT); // hearts grow on the other one
-  const right = pick(random, RIGHT);
-  const [first, second] = random() < 0.5 ? [left, right] : [right, left];
+  const corners = pick(random, OPPOSITE);
+  const [first, second] = random() < 0.5 ? corners : corners.toReversed();
   plant(book, 'a', first, random, large || random() < 0.55, large);
   if (large || random() < SECOND_FLOWER) plant(book, 'b', second, random, random() < 0.25, large);
 }

@@ -12,7 +12,7 @@
   /* Petals fall slowly behind everything. The picture repeats, so the layer moves by one picture and starts again. */
   body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: url(rose-scatter.webp) 0 0 / 1480px 680px, url(rose-rain.webp) 0 0 / 760px 680px; opacity: .5; animation: petals 70s linear infinite; }
   &:has(.home, .big-quote) body::before { background: url(rose-rain.webp) 0 0 / 760px 680px; opacity: .45; } /* only petals next to the long vine */
-  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: url(rose-corner-bl.webp) left 2px bottom 2px / 150px no-repeat, url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .75; animation: var(--climb) 3s var(--ease) backwards; }
+  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .75; animation: var(--climb) 3s var(--ease) backwards; }
 
   /* ---------- top bar ---------- */
   #header { position: relative; z-index: 4; }

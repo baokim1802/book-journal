@@ -7,7 +7,7 @@ import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
 import { tally, today } from './stats.js';
 import { createClient } from './supa.js';
-import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, picture, plain, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
+import { arrow, ask, choice, closeSheet, cover, empty, envelope, esc, field, openSheet, picture, plain, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
 import { readZip } from './zip.js';
 
 const { TABLE, state, bookById } = data;
@@ -23,9 +23,14 @@ const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
 const PICKED = 'picked-'; // names of the buttons for favorite characters
-const ALEX = 'alex-'; // names of the checkboxes for books read with Alex, with the id of the book behind it
+const FAVORITE = 'favorite-'; // names of the checkboxes for your favorites list, with the id of the book behind it
 const TURN_MS = 10000; // how long a book on Home or a quote is shown, at least
 const READ_MS = 65; // time to read one letter: a long quote stays longer
+const FIRST_BOOK_MS = 1000; // the envelope is open and the first favorite comes out
+const BOOK_APART_MS = 160; // time between two books that come out, at most
+const ALL_BOOKS_MS = 1500; // time for all of them, so a long list is not slow
+const BOOK_OUT_MS = 500; // how long one book needs to leave the envelope
+const ENVELOPE_MS = 4500; // after this everything has arrived
 const SLIDE_MS = 1600; // how long the change to the next book takes
 const SLIDE_FAST_MS = 700; // when you press a button
 const CAN_HOVER = matchMedia('(hover: hover)');
@@ -133,12 +138,32 @@ function evenGrid(count, width, height, mostColumns, mostRows) {
   return [columns, Math.ceil(count / columns)];
 }
 
+let envelopeAt = null; // when the envelope with your favorites opened; null while you are on another list
+/** Lets the books on the screen come out of an envelope and fly to their cards. Redrawing the page in the meantime goes on where it was. */
+function openEnvelope(box, sinceOpened) {
+  const screen = box.getBoundingClientRect();
+  const places = [...box.querySelectorAll('.card')].map((el) => [el, el.getBoundingClientRect(), el.querySelector('.vol').getBoundingClientRect()]).filter(([, place]) => place.top < screen.bottom);
+  const apart = Math.min(BOOK_APART_MS, ALL_BOOKS_MS / places.length);
+  box.insertAdjacentHTML('beforeend', envelope);
+  box.style.setProperty('--opened', `${Math.round(-sinceOpened)}ms`);
+  box.style.setProperty('--empty-at', `${Math.round(FIRST_BOOK_MS + places.length * apart + BOOK_OUT_MS)}ms`);
+  places.forEach(([el, place, book], i) => {
+    const [x, y] = [book.x + book.width / 2, book.y + book.height / 2];
+    el.style.transformOrigin = `${x - place.x}px ${y - place.y}px`;
+    el.style.setProperty('--from-x', `${screen.x + screen.width / 2 - x}px`);
+    el.style.setProperty('--from-y', `${screen.y + screen.height / 2 - y}px`);
+    el.style.setProperty('--turn-of', `${Math.round(FIRST_BOOK_MS + i * apart)}ms`);
+    el.classList.add('from-envelope');
+  });
+}
+
 /** Puts a page's long list on the screen. A computer shows as many entries as fit, with arrows to the rest; a phone shows all of them. */
 function fillList() {
   markArrival();
   const box = document.getElementById('results');
   const place = where();
   const list = box && pages.listOf(place);
+  if (!list?.fromEnvelope) envelopeAt = null;
   if (!list) return;
   const { look, items, cell, minWidth, rowHeight, spread, none } = list;
   const fits = (space, least) => Math.max(1, Math.floor((space + CELL_GAP) / (least + CELL_GAP)));
@@ -151,6 +176,11 @@ function fillList() {
   box.style.setProperty('--columns', columns);
   box.style.setProperty('--rows', rows);
   box.innerHTML = items.length ? `<div class="cells ${look}">${items.slice(page * perPage, (page + 1) * perPage).map(cell).join('')}</div>` : empty(none);
+  if (list.fromEnvelope && items.length && !STILL.matches) {
+    envelopeAt ??= performance.now();
+    const sinceOpened = performance.now() - envelopeAt;
+    if (sinceOpened < ENVELOPE_MS) openEnvelope(box, sinceOpened);
+  }
   document.getElementById('pager').innerHTML = `<small>${last ? `${page * perPage + 1} to ${Math.min(items.length, (page + 1) * perPage)} of ${items.length}` : items.length}</small>${last ? arrow('p', page - 1, 'Page before', page > 0) + arrow('p', page + 1, 'Next page', page < last, true) : ''}`;
 }
 
@@ -262,7 +292,7 @@ function editSheet(b) {
     ${select('Same story as', 'twin', bookOptions('–').filter(([id]) => id !== b.id), twin?.id)}
     ${field('About', 'description', { value: b.description, type: 'textarea' })}
     ${field('My notes', 'notes', { value: b.notes, type: 'textarea' })}</div>
-    <label class="check"><input type="checkbox" name="with_alex" ${b.with_alex ? 'checked' : ''}> Read with Alex</label>
+    <label class="check"><input type="checkbox" name="favorite" ${b.favorite ? 'checked' : ''}> ${esc(data.favoritesTitle())}</label>
     ${buttons(`<label class="check"><input type="checkbox" name="read_before" ${b.read_before ? 'checked' : ''}> I had read this before the dates in this journal</label>${deleteButton(TABLE.BOOKS, b.id, `"${b.title}" with its dates`)}`)}`));
 }
 
@@ -283,11 +313,11 @@ function quoteSheet(q, bookId) {
 }
 
 /** All books with a checkbox each. The ones already marked come first. */
-function alexSheet() {
-  const books = state.books.toSorted((a, b) => b.with_alex - a.with_alex || pages.newestFirst(a, b));
-  const choose = (b) => `<label class="check" data-words="${esc(plain(`${b.title} ${b.authors.join(' ')}`))}"><input type="checkbox" name="${ALEX}${b.id}" ${b.with_alex ? 'checked' : ''}>${cover(b)}<span>${esc(b.title)}<small>${esc(b.authors.join(', '))}</small></span></label>`;
-  openSheet('Read with Alex', `<input type="search" id="find-book" placeholder="Title or author" aria-label="Find a book">
-    ${form('alex', '', `<div class="choose">${books.map(choose).join('')}</div>${buttons()}`)}`);
+function favoritesSheet() {
+  const books = state.books.toSorted((a, b) => b.favorite - a.favorite || pages.newestFirst(a, b));
+  const choose = (b) => `<label class="check" data-words="${esc(plain(`${b.title} ${b.authors.join(' ')}`))}"><input type="checkbox" name="${FAVORITE}${b.id}" ${b.favorite ? 'checked' : ''}>${cover(b)}<span>${esc(b.title)}<small>${esc(b.authors.join(', '))}</small></span></label>`;
+  openSheet(data.favoritesTitle(), `<input type="search" id="find-book" placeholder="Title or author" aria-label="Find a book">
+    ${form('favorites', '', `<div class="choose">${books.map(choose).join('')}</div>${buttons()}`)}`);
 }
 
 function seriesSheet(s) {
@@ -363,7 +393,7 @@ const FORMS = {
     await data.saveRow(TABLE.BOOKS, id, {
       title: f.title.trim(), authors: splitList(f.authors), rating: ratingOrNull(f.rating), format: orNull(f.format), genres: splitList(f.genres), main_characters: splitList(f.main_characters),
       language: orNull(f.language), pages: numberOrNull(f.pages), series_id: seriesId, series_no: numberOrNull(f.series_no), original_title: orNull(f.original_title), original_language: orNull(f.original_language),
-      release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', with_alex: f.with_alex === 'on', description: orNull(f.description), notes: f.notes.trim(),
+      release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', favorite: f.favorite === 'on', description: orNull(f.description), notes: f.notes.trim(),
     });
   },
   async read(f, id) {
@@ -381,10 +411,10 @@ const FORMS = {
     await data.saveRead(id, orNull(f.read), orNull(f.started), orNull(f.finished));
   },
   quote: (f, id) => data.saveRow(TABLE.QUOTES, id, { quote: f.quote.trim(), book_id: orNull(f.book_id), character_name: orNull(f.character_name), chapter: orNull(f.chapter), page: orNull(f.page) }),
-  async alex(f) {
-    const changed = state.books.filter((b) => b.with_alex !== (`${ALEX}${b.id}` in f));
-    const ids = (marked) => changed.filter((b) => b.with_alex === marked).map((b) => b.id);
-    if (changed.length) await data.setWithAlex(ids(false), ids(true));
+  async favorites(f) {
+    const changed = state.books.filter((b) => b.favorite !== (`${FAVORITE}${b.id}` in f));
+    const ids = (marked) => changed.filter((b) => b.favorite === marked).map((b) => b.id);
+    if (changed.length) await data.setFavorites(ids(false), ids(true));
   },
   series: (f, id) => data.saveRow(TABLE.SERIES, id, { name: f.name.trim(), total: numberOrNull(f.total) }),
   async character(f, id) {
@@ -396,7 +426,7 @@ const FORMS = {
   },
   async cover(f, id) { await changeCover(id, () => data.coverFromLink(id, f.url.trim())); },
   goal: (f, year) => data.setGoal(Number(year), numberOrNull(f.target)),
-  name: (f) => data.renameJournal(f.name.trim() || data.DEFAULT_NAME),
+  names: (f) => data.saveNames(f.name.trim(), f.favorites.trim()),
   async key(f) {
     const secret = KEY_PREFIX + [...crypto.getRandomValues(new Uint8Array(KEY_BYTES))].map((b) => b.toString(16).padStart(2, '0')).join('');
     await data.saveRow(TABLE.KEYS, null, { name: f.name.trim(), key_hash: await sha256Hex(secret), timezone: Intl.DateTimeFormat().resolvedOptions().timeZone });
@@ -462,7 +492,8 @@ const row = (action, label, note = '') => `<li><button data-do="${action}">${lab
 
 function settingsSheet() {
   const left = data.missingDetails().length;
-  openSheet('Settings', `${form('name', '', `${field('Name of your journal', 'name', { value: data.journalName(), required: true, attrs: `maxlength="${data.MAX_NAME}"` })}${buttons()}`)}
+  openSheet('Settings', `${form('names', '', `${field('Name of your journal', 'name', { value: data.journalName(), required: true, attrs: `maxlength="${data.MAX_NAME}"` })}
+    ${field('Title of your favorites list', 'favorites', { value: data.favoritesTitle(), attrs: `maxlength="${data.MAX_NAME}"`, hint: `The books with hearts, in Collections. Leave it empty for "${data.DEFAULT_FAVORITES_TITLE}".` })}${buttons()}`)}
     ${choice('Colors', 'theme', THEMES, localStorage.getItem(THEME) ?? '', 'data-do-change="theme"')}
     ${backgroundChoice()}
     <ul class="list">${row('fill-sheet', 'Fill in missing details', bulk ? 'Working…' : left || '')}${row('import-sheet', 'Import from Notion')}${row('keys-sheet', 'iPhone Shortcuts')}${row('backup', 'Download a backup', 'Everything except pictures')}${row('sign-out', 'Sign out', esc(db.user.email))}</ul>`);
@@ -581,7 +612,7 @@ const ACTIONS = {
   goal: (el) => goalSheet(el.dataset.id),
   'edit-read': (el) => readSheet(theBook(el), theBook(el).reads.find((r) => r.id === el.dataset.read)),
   'edit-quote': (el) => quoteSheet(state.quotes.find((q) => q.id === el.dataset.id), el.dataset.book),
-  'alex-sheet': alexSheet,
+  'favorites-sheet': favoritesSheet,
   'edit-series': (el) => seriesSheet(state.series.find((s) => s.id === el.dataset.id)),
   'edit-character': (el) => characterSheet(state.characters.find((c) => c.id === el.dataset.id)),
   start: (el) => saving(() => data.setStatus(el.dataset.id, STATUS.READING)),

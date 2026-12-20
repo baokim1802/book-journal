@@ -2,7 +2,7 @@
 --
 -- Paste this whole file into Supabase → SQL Editor → New query → Run.
 -- It is safe to run again: tables are only created if missing; functions and policies are replaced.
--- The only thing it removes is the old favorite mark on books, which is no longer used.
+-- It never removes your data.
 -- Every name starts with book_, so it can also share a project with other apps.
 --
 -- Every table has a user_id, and Row Level Security (RLS) lets each signed-in person see and
@@ -56,8 +56,7 @@ create table if not exists public.book_books (
   unique (user_id, notion_id)
 );
 create index if not exists book_books_series on public.book_books (series_id);
-alter table public.book_books drop column if exists favorite; -- favorites are the books rated 9 or more
-alter table public.book_books add column if not exists with_alex boolean not null default false; -- read together with Alex
+alter table public.book_books add column if not exists favorite boolean not null default false; -- in the favorites list; the app shows it under the title chosen in Settings
 
 -- One row each time you read a book, so a second read keeps the first one's dates.
 create table if not exists public.book_reads (
@@ -256,14 +255,14 @@ begin
   end if;
 end $$;
 
--- Marks the books in p_with as read with Alex and takes the mark off the ones in p_without.
-create or replace function public.book_set_alex(p_with uuid[], p_without uuid[])
+-- Puts the books in p_with in the favorites list and takes the ones in p_without out of it.
+create or replace function public.book_set_favorites(p_with uuid[], p_without uuid[])
 returns void
 language sql
 security invoker
 set search_path = ''
 as $$
-  update public.book_books set with_alex = (id = any(p_with)) where id = any(p_with || p_without);
+  update public.book_books set favorite = (id = any(p_with)) where id = any(p_with || p_without);
 $$;
 
 -- Saves a whole import, or nothing at all when any row is wrong.
@@ -300,12 +299,12 @@ end $$;
 revoke execute on function public.book_set_status(uuid, text, date) from public, anon;
 revoke execute on function public.book_add(uuid, text, text[], text, date, text, text, numeric) from public, anon;
 revoke execute on function public.book_save_read(uuid, uuid, date, date) from public, anon;
-revoke execute on function public.book_set_alex(uuid[], uuid[]) from public, anon;
+revoke execute on function public.book_set_favorites(uuid[], uuid[]) from public, anon;
 revoke execute on function public.book_import(jsonb) from public, anon;
 grant execute on function public.book_set_status(uuid, text, date) to authenticated, service_role;
 grant execute on function public.book_add(uuid, text, text[], text, date, text, text, numeric) to authenticated, service_role;
 grant execute on function public.book_save_read(uuid, uuid, date, date) to authenticated;
-grant execute on function public.book_set_alex(uuid[], uuid[]) to authenticated;
+grant execute on function public.book_set_favorites(uuid[], uuid[]) to authenticated;
 grant execute on function public.book_import(jsonb) to authenticated;
 
 -- ---------- pictures ----------

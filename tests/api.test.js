@@ -208,17 +208,17 @@ test('the name of the journal is saved with the account', async () => {
   assert.deepEqual(other.user.data, {});
 });
 
-test('a book can be marked as read with Alex', async () => {
+test('a book can be put in the favorites list and taken out', async () => {
   await shortcut({ title: 'Momo', status: 'reading' });
-  const { id, with_alex } = await book('Momo');
-  assert.equal(with_alex, false);
-  const set = (person, marked, unmarked) => person.rpc('book_set_alex', { p_with: marked, p_without: unmarked });
+  const { id, favorite } = await book('Momo');
+  assert.equal(favorite, false);
+  const set = (person, marked, unmarked) => person.rpc('book_set_favorites', { p_with: marked, p_without: unmarked });
   await set(me, [id], []);
-  assert.equal((await book('Momo')).with_alex, true);
+  assert.equal((await book('Momo')).favorite, true);
   await set(other, [], [id]);
-  assert.equal((await book('Momo')).with_alex, true, 'someone else cannot change it');
+  assert.equal((await book('Momo')).favorite, true, 'someone else cannot change it');
   await set(me, [], [id]);
-  assert.equal((await book('Momo')).with_alex, false);
+  assert.equal((await book('Momo')).favorite, false);
 });
 
 test('editing dates moves the book to the right shelf', async () => {

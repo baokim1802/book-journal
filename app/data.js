@@ -82,8 +82,8 @@ export const addBook = ({ title, authors, status, day, language, format }) =>
 
 export const setStatus = (id, status, day = today()) => db.rpc('book_set_status', { p_book: id, p_status: status, p_day: day });
 export const saveRead = (book, read, started, finished) => db.rpc('book_save_read', { p_read: read, p_book: book, p_started: started, p_finished: finished });
-/** Marks and unmarks books as read with Alex. Both are lists of book ids. */
-export const setWithAlex = (marked, unmarked) => db.rpc('book_set_alex', { p_with: marked, p_without: unmarked });
+/** Puts books in your favorites list and takes books out of it. Both are lists of book ids. */
+export const setFavorites = (marked, unmarked) => db.rpc('book_set_favorites', { p_with: marked, p_without: unmarked });
 
 /** Puts a book back on the Reading shelf. Its last read goes on: the start day stays and the finish day is removed. Returns true when there was one. */
 export async function backToReading(book) {
@@ -160,7 +160,12 @@ export const DEFAULT_NAME = 'Book Journal';
 export const MAX_NAME = 30;
 const NAME_KEY = 'book_journal_name'; // the account is shared with other apps, so the name says which one it is for
 export const journalName = () => db.user?.data?.[NAME_KEY] || DEFAULT_NAME;
-export const renameJournal = (name) => db.setUserData({ [NAME_KEY]: name });
+export const DEFAULT_FAVORITES_TITLE = 'Favorites';
+const FAVORITES_TITLE_KEY = 'book_journal_favorites_title';
+/** The title of the list of books you choose yourself (favorite in the database). */
+export const favoritesTitle = () => db.user?.data?.[FAVORITES_TITLE_KEY] || DEFAULT_FAVORITES_TITLE;
+/** An empty name or title goes back to the usual one. */
+export const saveNames = (journal, favorites) => db.setUserData({ [NAME_KEY]: journal, [FAVORITES_TITLE_KEY]: favorites });
 
 // The picture behind the book on Home and the quote on Quotes. The names are also used in style.css and for the picture files.
 // A background can also dress the rest of the app, in its own file such as theme-roses.css.
