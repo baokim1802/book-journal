@@ -15,6 +15,7 @@ const BOOK = '.vol';
 const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption, .extras blockquote, .quote, .btn, .chip, .arrow, .story > div > small, .again > b, .again strong, .entry, .entry i, .n, .split i, .mini i, .bar i, .stack, .day, .day a';
 const LARGE = '.slide, .side, .best, .again'; // places with large books
 const QUOTED = '.source'; // the book under a quote
+const WITH_QUOTE = '.slide, .quote'; // the quote and its book together
 const THIS_VISIT = Math.random(); // another number each time the app is opened
 const BARE_BOOKS = 0.08; // part of the books without flowers
 const SECOND_FLOWER = 0.6; // part of the books with flowers on two opposite corners
@@ -78,7 +79,7 @@ function decorateBook(book, random) {
   if (!large && !quoted && random() < BARE_BOOKS) return;
   const corners = pick(random, OPPOSITE);
   const [first, second] = quoted ? TOP_LEFT_FIRST : random() < 0.5 ? corners : corners.toReversed();
-  plant(book, 'a', first, random, large || random() < 0.55, large);
+  plant(book, 'a', first, random, (large && !quoted) || random() < 0.55, large);
   if (large || quoted || random() < SECOND_FLOWER) plant(book, 'b', second, random, random() < 0.25, large);
 }
 
@@ -109,7 +110,8 @@ function decorateAll(root) {
     const isBook = el.matches(BOOK);
     if (decorated.has(el) || (!isBook && !el.matches(DECORATED))) continue;
     decorated.add(el);
-    const random = randomFrom(`${placeOf(el)} ${el.textContent}${isBook && el.closest(QUOTED) ? ` ${THIS_VISIT}` : ''}`);
+    const quoted = isBook && el.closest(QUOTED);
+    const random = randomFrom(quoted ? `${THIS_VISIT} ${el.closest(WITH_QUOTE).textContent}` : `${placeOf(el)} ${el.textContent}`);
     if (isBook) decorateBook(el, random); else decorate(el, random);
   }
 }

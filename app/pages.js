@@ -241,7 +241,7 @@ export function quotes(params) {
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
   return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
-    <div class="big-quote" data-swipe>${vine()}${arrow('i', i - 1, 'Quote before', i > 0)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', i + 1, 'Next quote', i < all.length - 1, true)}</div></div>`;
+    <div class="big-quote" data-swipe>${vine()}${arrow('i', (i || all.length) - 1, 'Quote before', all.length > 1)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', (i + 1) % all.length, 'Next quote', all.length > 1, true)}</div></div>`;
 }
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */

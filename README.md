@@ -8,7 +8,7 @@ A reading journal for the web and iPhone. It keeps your books, dates, ratings, q
 - **Favorites in Collections:** a list of books you choose yourself. **Choose books** there marks several at once, or tick it in **Edit** on one book. When you open the list, the books come out of an envelope and become cards, with tiny hearts floating behind them. In the library and in a series their cards fill with floating hearts. You can change the title in **Settings**
 - **Dates:** moving a book back to Reading on its page removes the finish day and goes on with the same dates. Reading it a second time is **Add dates**, or a Shortcut, which keeps the first time
 - **Collections:** series with progress, favorite characters, the same story in several languages, repeat reads, your own favorites, and authors
-- **Quotes:** one at a time, turning by itself, or several together with **All quotes**, each with a link to its book. Quotes from the book you finished last come first
+- **Quotes:** one at a time, turning by itself (the arrows go around, from the last to the first and back), or several together with **All quotes**, each with a link to its book. Quotes from the book you finished last come first
 - **Stats and calendar:** ratings, genres, authors, a yearly goal, and which days you were reading
 - **Settings:** the name of your journal, the title of your favorites list, pink or evening colors, a background for Home and Quotes (window light, roses, pressed flowers, water drop, watercolor, silk, open book, or a surprise each day; roses decorate the whole app, and in Stats a month without books shows a closed bud), import, backup and Shortcut keys
 - **iPhone Shortcuts:** add a book, or move it to Reading or Finished, without opening the app

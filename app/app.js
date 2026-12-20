@@ -33,6 +33,7 @@ const BOOK_OUT_MS = 500; // how long one book needs to leave the envelope
 const ENVELOPE_MS = 4500; // after this everything has arrived
 const SLIDE_MS = 1600; // how long the change to the next book takes
 const SLIDE_FAST_MS = 700; // when you press a button
+const FORWARD = ['next', 'last']; // the buttons that go to the right
 const CAN_HOVER = matchMedia('(hover: hover)');
 const STILL = matchMedia('(prefers-reduced-motion: reduce)');
 const SWIPE = 50; // pixels
@@ -65,8 +66,18 @@ function where() {
 
 let shownPage;
 let arrivedAt = 0;
-/** Tells the styles how long ago you came to this page, so what grows or blooms there plays once and does not start again when the page is redrawn. */
-const markArrival = () => document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - performance.now())}ms`);
+let shownAddress;
+let turnedAt = 0;
+/** Tells the styles how long ago you came to this page (--arrived) and to this quote (--turned), so what grows or blooms there plays once and does not start again when the page is redrawn. */
+function markArrival() {
+  const now = performance.now();
+  if (location.hash !== shownAddress) {
+    shownAddress = location.hash;
+    turnedAt = now;
+  }
+  document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - now)}ms`);
+  document.documentElement.style.setProperty('--turned', `${Math.round(turnedAt - now)}ms`);
+}
 
 function draw() {
   const place = where();
@@ -95,10 +106,9 @@ function draw() {
 /** What slides: the book on Home and the quote on Quotes, each with the function that draws it. */
 const SLIDESHOWS = [['.now', pages.nowPanel], ['.page:has(.big-quote)', pages.quotes]];
 
-/** Goes to another book or quote: the old one slides out at one side while the new one comes in from the other. */
-function slideTo(index, duration) {
+/** Goes to another book or quote: the old one slides out at one side while the new one comes in from the other. `forward` is the way to the next one, also from the last to the first. */
+function slideTo(index, duration, forward) {
   const [box, html] = SLIDESHOWS.find(([selector]) => $main.querySelector(selector));
-  const forward = index > Number($main.querySelector('.stage').dataset.at) || index === 0 && duration === SLIDE_MS; // by itself it always goes on to the right
   const old = $main.querySelector('.slide:not(.leaving)');
   setParam('i', index);
   markArrival();
@@ -123,7 +133,7 @@ function turnByItself() {
   turnTimer = setTimeout(() => {
     const busy = $main.querySelector(':is(.now, .big-quote) :focus-visible') || !getSelection().isCollapsed
       || (CAN_HOVER.matches && $main.querySelector('.now:hover, .big-quote :is(a, button):hover'));
-    if (!busy && canRedraw()) slideTo((Number(stage.dataset.at) + 1) % stage.dataset.count, SLIDE_MS);
+    if (!busy && canRedraw()) slideTo((Number(stage.dataset.at) + 1) % stage.dataset.count, SLIDE_MS, true);
     turnByItself();
   }, Math.max(TURN_MS, letters * READ_MS));
 }
@@ -583,7 +593,7 @@ const ACTIONS = {
   set(el) {
     const { name, value, way } = el.dataset;
     if (el.closest('.now, .big-quote')) {
-      slideTo(Number(value), SLIDE_FAST_MS);
+      slideTo(Number(value), SLIDE_FAST_MS, FORWARD.includes(way));
       turnByItself();
     } else {
       setParam(name, value);
