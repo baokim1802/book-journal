@@ -57,6 +57,7 @@ create table if not exists public.book_books (
 );
 create index if not exists book_books_series on public.book_books (series_id);
 alter table public.book_books drop column if exists favorite; -- favorites are the books rated 9 or more
+alter table public.book_books add column if not exists with_alex boolean not null default false; -- read together with Alex
 
 -- One row each time you read a book, so a second read keeps the first one's dates.
 create table if not exists public.book_reads (
@@ -255,6 +256,16 @@ begin
   end if;
 end $$;
 
+-- Marks the books in p_with as read with Alex and takes the mark off the ones in p_without.
+create or replace function public.book_set_alex(p_with uuid[], p_without uuid[])
+returns void
+language sql
+security invoker
+set search_path = ''
+as $$
+  update public.book_books set with_alex = (id = any(p_with)) where id = any(p_with || p_without);
+$$;
+
 -- Saves a whole import, or nothing at all when any row is wrong.
 create or replace function public.book_import(p_data jsonb)
 returns void
@@ -289,10 +300,12 @@ end $$;
 revoke execute on function public.book_set_status(uuid, text, date) from public, anon;
 revoke execute on function public.book_add(uuid, text, text[], text, date, text, text, numeric) from public, anon;
 revoke execute on function public.book_save_read(uuid, uuid, date, date) from public, anon;
+revoke execute on function public.book_set_alex(uuid[], uuid[]) from public, anon;
 revoke execute on function public.book_import(jsonb) from public, anon;
 grant execute on function public.book_set_status(uuid, text, date) to authenticated, service_role;
 grant execute on function public.book_add(uuid, text, text[], text, date, text, text, numeric) to authenticated, service_role;
 grant execute on function public.book_save_read(uuid, uuid, date, date) to authenticated;
+grant execute on function public.book_set_alex(uuid[], uuid[]) to authenticated;
 grant execute on function public.book_import(jsonb) to authenticated;
 
 -- ---------- pictures ----------

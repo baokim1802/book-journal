@@ -82,6 +82,8 @@ export const addBook = ({ title, authors, status, day, language, format }) =>
 
 export const setStatus = (id, status, day = today()) => db.rpc('book_set_status', { p_book: id, p_status: status, p_day: day });
 export const saveRead = (book, read, started, finished) => db.rpc('book_save_read', { p_read: read, p_book: book, p_started: started, p_finished: finished });
+/** Marks and unmarks books as read with Alex. Both are lists of book ids. */
+export const setWithAlex = (marked, unmarked) => db.rpc('book_set_alex', { p_with: marked, p_without: unmarked });
 
 /** Puts a book back on the Reading shelf. Its last read goes on: the start day stays and the finish day is removed. Returns true when there was one. */
 export async function backToReading(book) {

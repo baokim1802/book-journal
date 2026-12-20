@@ -7,7 +7,7 @@ import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
 import { tally, today } from './stats.js';
 import { createClient } from './supa.js';
-import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, picture, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
+import { arrow, ask, choice, closeSheet, cover, empty, esc, field, openSheet, picture, plain, plural, select, showDay, splitList, suggestions, toast, watchPictures } from './ui.js';
 import { readZip } from './zip.js';
 
 const { TABLE, state, bookById } = data;
@@ -23,6 +23,7 @@ const KEY_BYTES = 24;
 const NOT_RATED = -0.25; // the place on the rating slider before 0
 const CELL_GAP = 18; // pixels between entries of a list, the same as --gap in style.css
 const PICKED = 'picked-'; // names of the buttons for favorite characters
+const ALEX = 'alex-'; // names of the checkboxes for books read with Alex, with the id of the book behind it
 const TURN_MS = 10000; // how long a book on Home or a quote is shown, at least
 const READ_MS = 65; // time to read one letter: a long quote stays longer
 const SLIDE_MS = 1600; // how long the change to the next book takes
@@ -261,6 +262,7 @@ function editSheet(b) {
     ${select('Same story as', 'twin', bookOptions('–').filter(([id]) => id !== b.id), twin?.id)}
     ${field('About', 'description', { value: b.description, type: 'textarea' })}
     ${field('My notes', 'notes', { value: b.notes, type: 'textarea' })}</div>
+    <label class="check"><input type="checkbox" name="with_alex" ${b.with_alex ? 'checked' : ''}> Read with Alex</label>
     ${buttons(`<label class="check"><input type="checkbox" name="read_before" ${b.read_before ? 'checked' : ''}> I had read this before the dates in this journal</label>${deleteButton(TABLE.BOOKS, b.id, `"${b.title}" with its dates`)}`)}`));
 }
 
@@ -278,6 +280,14 @@ function quoteSheet(q, bookId) {
     ${field('Who says it', 'character_name', { value: q?.character_name })}
     <div class="pair">${field('Chapter', 'chapter', { value: q?.chapter })}${field('Page or location', 'page', { value: q?.page })}</div>
     ${buttons(deleteButton(TABLE.QUOTES, q?.id, 'this quote'))}`));
+}
+
+/** All books with a checkbox each. The ones already marked come first. */
+function alexSheet() {
+  const books = state.books.toSorted((a, b) => b.with_alex - a.with_alex || pages.newestFirst(a, b));
+  const choose = (b) => `<label class="check" data-words="${esc(plain(`${b.title} ${b.authors.join(' ')}`))}"><input type="checkbox" name="${ALEX}${b.id}" ${b.with_alex ? 'checked' : ''}>${cover(b)}<span>${esc(b.title)}<small>${esc(b.authors.join(', '))}</small></span></label>`;
+  openSheet('Read with Alex', `<input type="search" id="find-book" placeholder="Title or author" aria-label="Find a book">
+    ${form('alex', '', `<div class="choose">${books.map(choose).join('')}</div>${buttons()}`)}`);
 }
 
 function seriesSheet(s) {
@@ -353,7 +363,7 @@ const FORMS = {
     await data.saveRow(TABLE.BOOKS, id, {
       title: f.title.trim(), authors: splitList(f.authors), rating: ratingOrNull(f.rating), format: orNull(f.format), genres: splitList(f.genres), main_characters: splitList(f.main_characters),
       language: orNull(f.language), pages: numberOrNull(f.pages), series_id: seriesId, series_no: numberOrNull(f.series_no), original_title: orNull(f.original_title), original_language: orNull(f.original_language),
-      release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', description: orNull(f.description), notes: f.notes.trim(),
+      release_year: numberOrNull(f.release_year), work_id: await storyOf(bookById(id), f.twin), read_before: f.read_before === 'on', with_alex: f.with_alex === 'on', description: orNull(f.description), notes: f.notes.trim(),
     });
   },
   async read(f, id) {
@@ -371,6 +381,11 @@ const FORMS = {
     await data.saveRead(id, orNull(f.read), orNull(f.started), orNull(f.finished));
   },
   quote: (f, id) => data.saveRow(TABLE.QUOTES, id, { quote: f.quote.trim(), book_id: orNull(f.book_id), character_name: orNull(f.character_name), chapter: orNull(f.chapter), page: orNull(f.page) }),
+  async alex(f) {
+    const changed = state.books.filter((b) => b.with_alex !== (`${ALEX}${b.id}` in f));
+    const ids = (marked) => changed.filter((b) => b.with_alex === marked).map((b) => b.id);
+    if (changed.length) await data.setWithAlex(ids(false), ids(true));
+  },
   series: (f, id) => data.saveRow(TABLE.SERIES, id, { name: f.name.trim(), total: numberOrNull(f.total) }),
   async character(f, id) {
     const values = { name: f.name.trim(), book_id: orNull(f.book_id), notes: f.notes.trim() };
@@ -566,6 +581,7 @@ const ACTIONS = {
   goal: (el) => goalSheet(el.dataset.id),
   'edit-read': (el) => readSheet(theBook(el), theBook(el).reads.find((r) => r.id === el.dataset.read)),
   'edit-quote': (el) => quoteSheet(state.quotes.find((q) => q.id === el.dataset.id), el.dataset.book),
+  'alex-sheet': alexSheet,
   'edit-series': (el) => seriesSheet(state.series.find((s) => s.id === el.dataset.id)),
   'edit-character': (el) => characterSheet(state.characters.find((c) => c.id === el.dataset.id)),
   start: (el) => saving(() => data.setStatus(el.dataset.id, STATUS.READING)),
@@ -688,6 +704,7 @@ function listen() {
   });
   document.addEventListener('input', (e) => {
     if (e.target.dataset.filter) filterLibrary(e.target);
+    if (e.target.id === 'find-book') for (const row of $sheet.querySelectorAll('[data-words]')) row.hidden = !row.dataset.words.includes(plain(e.target.value));
     if (e.target.id === 'f-rating') document.getElementById('rating-words').textContent = ratingWords(e.target.value);
     if (e.target.name === 'later') {
       document.getElementById('started').hidden = e.target.checked;

@@ -18,8 +18,8 @@ const MEDIUM_QUOTE = 150;
 const ALL_YEARS = 'all';
 const SORT = { NEWEST: 'newest', RATING: 'rating', TITLE: 'title', AUTHOR: 'author' };
 const SHELF = { ...STATUS, FAVORITES: 'favorites' };
-export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', AUTHORS: 'authors' };
-const KIND_LABEL = { [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.AUTHORS]: 'Authors' };
+export const KIND = { SERIES: 'series', CHARACTERS: 'characters', LANGUAGES: 'languages', REPEATS: 'repeats', ALEX: 'alex', AUTHORS: 'authors' };
+const KIND_LABEL = { [KIND.SERIES]: 'Series', [KIND.CHARACTERS]: 'Favorite characters', [KIND.LANGUAGES]: 'Multi-language reads', [KIND.REPEATS]: 'Repeat reads', [KIND.ALEX]: 'Read with Alex', [KIND.AUTHORS]: 'Authors' };
 const QUOTE_VIEW = { ONE: 'one', SEVERAL: 'several' };
 
 const allMonths = Array.from({ length: MONTHS_IN_YEAR }, (_, i) => i + 1);
@@ -101,7 +101,7 @@ export function home(params) {
 
 // ---------- library ----------
 
-const newestFirst = (a, b) => lastFinished(b).localeCompare(lastFinished(a)) || (b.reads[0]?.started_on ?? '').localeCompare(a.reads[0]?.started_on ?? '') || b.created_at.localeCompare(a.created_at);
+export const newestFirst = (a, b) => lastFinished(b).localeCompare(lastFinished(a)) || (b.reads[0]?.started_on ?? '').localeCompare(a.reads[0]?.started_on ?? '') || b.created_at.localeCompare(a.created_at);
 const SORTERS = {
   [SORT.NEWEST]: newestFirst,
   [SORT.RATING]: (a, b) => (b.rating ?? -1) - (a.rating ?? -1) || newestFirst(a, b),
@@ -199,6 +199,7 @@ const COLLECTIONS = {
   [KIND.CHARACTERS]: () => ({ look: 'people', items: state.characters.toSorted(byReading), cell: characterCell, minWidth: 285, rowHeight: 200, spread: true, none: 'No favorite characters yet.' }),
   [KIND.LANGUAGES]: () => ({ look: 'stories', items: sameStories(state.books), cell: storyCell, minWidth: 480, rowHeight: 190, spread: true, none: 'None yet. To add one, edit a book and choose "Same story as".' }),
   [KIND.REPEATS]: () => ({ look: 'agains', items: state.books.filter((b) => timesRead(b) > 1), cell: repeatCell, minWidth: 560, rowHeight: 175, none: 'No book read twice yet.' }),
+  [KIND.ALEX]: () => ({ look: 'shelves', items: state.books.filter((b) => b.with_alex).sort(newestFirst), cell: (b) => card(b), minWidth: 285, rowHeight: 118, none: 'No books yet. Press "Choose books" to pick the ones you read with Alex.' }),
   [KIND.AUTHORS]: () => ({
     look: 'index', items: tally(state.books.flatMap((b) => b.authors)).map(([name]) => ({ name, books: state.books.filter((b) => b.authors.includes(name)) })), cell: authorCell, minWidth: 320, rowHeight: 24, none: 'No authors yet.',
   }),
@@ -207,7 +208,7 @@ const kindOf = (params) => (COLLECTIONS[params.get('kind')] ? params.get('kind')
 
 export function collections(params) {
   const kind = kindOf(params);
-  const add = { [KIND.SERIES]: ['edit-series', 'Add a series'], [KIND.CHARACTERS]: ['edit-character', 'Add a character'] }[kind];
+  const add = { [KIND.SERIES]: ['edit-series', 'Add a series'], [KIND.CHARACTERS]: ['edit-character', 'Add a character'], [KIND.ALEX]: ['alex-sheet', 'Choose books'] }[kind];
   return listPage(`<h1>Collections</h1>${add ? `<button class="btn primary" data-do="${add[0]}">${add[1]}</button>` : ''}`,
     `<div class="tools">${Object.entries(KIND_LABEL).map(([id, label]) => chip('kind', id, label, id === kind)).join('')}</div>`);
 }

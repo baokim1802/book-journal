@@ -57,8 +57,8 @@ export function watchPictures() {
   document.addEventListener('error', ({ target }) => target.classList?.add('missing'), true);
 }
 export const cover = (book) => (book.cover_url ? `<span class="cover">${picture(book.cover_url)}</span>` : `<span class="cover drawn ${shadeOf(book.title)}"><b>${esc(book.title)}</b><i>${esc(book.authors[0] ?? '')}</i></span>`);
-/** A book turned a little to the side, so you see its cover and its spine. */
-export const volume = (book) => `<span class="vol">${cover(book)}<span class="spine ${shadeOf(book.title)}">${book.cover_url ? picture(book.cover_url) : ''}</span></span>`;
+/** A book turned a little to the side, so you see its cover and its spine. `extra` is more HTML that moves with the book. */
+export const volume = (book, extra = '') => `<span class="vol">${cover(book)}<span class="spine ${shadeOf(book.title)}">${book.cover_url ? picture(book.cover_url) : ''}</span>${extra}</span>`;
 
 export const bookLink = (book, inner, cls = '') => `<a class="${cls}" href="#/book/${book.id}">${inner}</a>`;
 
@@ -71,11 +71,16 @@ function whenRead(book) {
   return showDay(lastFinished(book)) + (times > 1 ? `, read ${times} times` : '');
 }
 
+const heart = '<i class="heart" role="img" aria-label="Read with Alex"></i>';
+/** Hearts that float up behind a book you read with Alex: small ones far away and larger ones in front. */
+const floatingHearts = '<span class="hearts" aria-hidden="true"><i></i><i></i></span>';
+const cornerHearts = '<i class="corner-hearts" aria-hidden="true"></i>';
+
 /** A book with its details next to the cover. `note` is an extra first line; `when` replaces the reading date. */
-export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${volume(book)}<span class="info">
-  ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}</strong><small>${esc(book.authors.join(', '))}</small>
+export const card = (book, note = '', when = whenRead(book)) => bookLink(book, `${book.with_alex ? floatingHearts + volume(book, cornerHearts) : volume(book)}<span class="info">
+  ${note ? `<small class="note">${esc(note)}</small>` : ''}<strong>${esc(book.title)}${book.with_alex ? heart : ''}</strong><small>${esc(book.authors.join(', '))}</small>
   <small class="when">${book.rating === null ? '' : `<b>★ ${book.rating}</b>`}<span>${esc(when)}</span></small>
-  <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, 'card');
+  <small class="who">${esc(book.main_characters.join(', '))}</small></span>`, book.with_alex ? 'card with-alex' : 'card');
 
 const ARROW = { BACK: 'M10 2 4 8l6 6', ON: 'm6 2 6 6-6 6', FIRST: 'M8 2 2 8l6 6M14 2 8 8l6 6', LAST: 'm2 2 6 6-6 6m6-12 6 6-6 6' };
 /** A round < or > button that sets `name` in the address to `value`. */
