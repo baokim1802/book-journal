@@ -180,6 +180,15 @@ export const chosenBackground = () => {
 export const background = () => (chosenBackground() === SURPRISE ? pickOfTheDay(Object.values(BACKGROUND), today()) : chosenBackground());
 export const chooseBackground = (name) => db.setUserData({ [BACKGROUND_KEY]: name });
 
+const HOME_QUOTE_KEY = 'book_journal_home_quote';
+/** The quote you chose for Home today. Undefined when you chose none today, or when it was deleted. */
+export function chosenQuote() {
+  const saved = db.user?.data?.[HOME_QUOTE_KEY];
+  return saved?.day === today() ? state.quotes.find((q) => q.id === saved.id) : undefined;
+}
+/** Puts a quote on Home for today. Without an id, Home goes back to its own pick. */
+export const chooseQuote = (id) => db.setUserData({ [HOME_QUOTE_KEY]: id ? { id, day: today() } : null });
+
 export const apiKeys = () => db.select(TABLE.KEYS, 'select=id,name,created_at,last_used_at&order=created_at,id');
 export const functionUrl = (baseUrl) => `${baseUrl.replace(/\/+$/, '')}/functions/v1/${API_FUNCTION}`;
 

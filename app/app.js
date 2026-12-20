@@ -626,6 +626,13 @@ const ACTIONS = {
   goal: (el) => goalSheet(el.dataset.id),
   'edit-read': (el) => readSheet(theBook(el), theBook(el).reads.find((r) => r.id === el.dataset.read)),
   'edit-quote': (el) => quoteSheet(state.quotes.find((q) => q.id === el.dataset.id), el.dataset.book),
+  async 'home-quote'(el) {
+    const { id } = el.dataset;
+    const chosen = data.chosenQuote()?.id !== id;
+    await data.chooseQuote(chosen ? id : null);
+    for (const b of $main.querySelectorAll('[data-do="home-quote"]')) b.setAttribute('aria-pressed', chosen && b.dataset.id === id);
+    toast(chosen ? 'This quote is on Home today' : 'Home chooses the quote again');
+  },
   'favorites-sheet': favoritesSheet,
   'edit-series': (el) => seriesSheet(state.series.find((s) => s.id === el.dataset.id)),
   'edit-character': (el) => characterSheet(state.characters.find((c) => c.id === el.dataset.id)),

@@ -1,7 +1,7 @@
 // The pages. Each one returns its HTML from the journal in memory; app.js handles the taps.
 // Long lists are described by `listOf`, and app.js shows as many entries as fit on the screen.
 import { bars, bookPiles, columns, languageColumns } from './charts.js';
-import { BACKGROUND, background, bookById, favoritesTitle, isLookingUp, reading, state } from './data.js';
+import { BACKGROUND, background, bookById, chosenQuote, favoritesTitle, isLookingUp, reading, state } from './data.js';
 import { FORMAT, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL } from './rules.js';
 import { MONTHS_IN_YEAR, average, calendarMonth, daysBetween, finishedReads, goalPace, lastFinished, median, monthOf, pickOfTheDay, readsInYear, sameStories, tally, timesRead, today, yearOf, yearsOf } from './stats.js';
 import { SHELVES, arrow, bookLink, card, chips, cornerHearts, cover, empty, esc, heart, jump, link, monthName, picture, plain, plural, shadeOf, showDay, volume } from './ui.js';
@@ -92,7 +92,7 @@ export function home(params) {
   }
   const finished = finishedReads(state.books);
   const short = state.quotes.filter((q) => q.quote.length <= LONG_QUOTE); // a long one does not fit next to your book
-  const quote = pickOfTheDay(short.length ? short : state.quotes, today());
+  const quote = chosenQuote() ?? pickOfTheDay(short.length ? short : state.quotes, today());
   const latest = [...new Set(finished.map((r) => r.book))].slice(0, ON_THE_SHELF);
   return `<div class="home"><section class="hero ${quote ? '' : 'alone'}">${quote ? `<a class="say" href="${link('quotes', { i: state.quotes.indexOf(quote) })}"><p class="${quoteSize(quote)}">${esc(quote.quote)}</p><small>${esc([quote.character_name, quote.book?.title].filter(Boolean).join(', '))}</small></a>` : ''}${nowPanel(params)}</section>
     <section><div class="shelf" aria-label="Latest finished books">${latest.map((b, i) => `<a href="#/book/${b.id}" title="${esc(b.title)}" aria-label="${esc(b.title)}" style="--size:${SHELF_HEIGHTS[i % SHELF_HEIGHTS.length]}">${volume(b)}</a>`).join('')}</div></section>
@@ -228,7 +228,9 @@ export function series(id) {
 const source = (q) => `<span class="source">${q.book ? bookLink(q.book, `${volume(q.book)}<span>${q.character_name ? `<small>${esc(q.character_name)}</small>` : ''}<strong>${esc(q.book.title)}</strong></span>`) : `<small>${esc(q.character_name)}</small>`}
   <small>${line(q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small></span>`;
 const editQuote = (q) => `<button class="link" data-do="edit-quote" data-id="${q.id}">Edit</button>`;
-const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: state.quotes.indexOf(q) })}"><p>${esc(q.quote)}</p></a><footer>${source(q)}${editQuote(q)}</footer></article>`;
+/** Puts the quote on Home for today. The words stay the same when it is on, because they also decide the flowers. */
+const homeButton = (q) => `<button class="link" data-do="home-quote" data-id="${q.id}" aria-pressed="${q === chosenQuote()}">Show on Home</button>`;
+const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: state.quotes.indexOf(q) })}"><p>${esc(q.quote)}</p></a><footer>${source(q)}<span class="links">${homeButton(q)}${editQuote(q)}</span></footer></article>`;
 
 export function quotes(params) {
   const all = state.quotes;
@@ -241,7 +243,7 @@ export function quotes(params) {
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
   return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
-    <div class="big-quote" data-swipe>${vine()}${arrow('i', (i || all.length) - 1, 'Quote before', all.length > 1)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${editQuote(q)}</div></div></div>${arrow('i', (i + 1) % all.length, 'Next quote', all.length > 1, true)}</div></div>`;
+    <div class="big-quote" data-swipe>${vine()}${arrow('i', (i || all.length) - 1, 'Quote before', all.length > 1)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${homeButton(q)}${editQuote(q)}</div></div></div>${arrow('i', (i + 1) % all.length, 'Next quote', all.length > 1, true)}</div></div>`;
 }
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */
