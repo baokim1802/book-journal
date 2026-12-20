@@ -66,13 +66,15 @@ function where() {
 
 let shownPage;
 let arrivedAt = 0;
-let shownAddress;
+let shownTurn;
 let turnedAt = 0;
-/** Tells the styles how long ago you came to this page (--arrived) and to this quote (--turned), so what grows or blooms there plays once and does not start again when the page is redrawn. */
+/** Tells the styles how long ago you came to this page (--arrived) and to this book or quote (--turned), so what grows or blooms there plays once and does not start again when the page is redrawn. */
 function markArrival() {
   const now = performance.now();
-  if (location.hash !== shownAddress) {
-    shownAddress = location.hash;
+  const { page, params } = where();
+  const turn = [page, params.get('i'), params.get('view')].join(); // not the whole address: another year on Home keeps the book
+  if (turn !== shownTurn) {
+    shownTurn = turn;
     turnedAt = now;
   }
   document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - now)}ms`);

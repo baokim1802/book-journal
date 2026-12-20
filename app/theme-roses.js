@@ -1,5 +1,5 @@
 // Picks the tiny flowers of the Roses background. theme-roses.css says where they go; here each book, line and button gets its own flower, size and tilt.
-// The choice follows from the text, so a flower stays the same when the page is redrawn. Only the books under a quote get new flowers each time you open the app.
+// The choice follows from the text, so a flower stays the same when the page is redrawn. Only the big book on Home and the books under a quote get new flowers each time you open the app.
 
 const BLOOMS = ['mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
 const STEMS = ['bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'tulip-butter', 'lavender', 'berries', 'bell'];
@@ -15,6 +15,7 @@ const BOOK = '.vol';
 const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption, .extras blockquote, .quote, .btn, .chip, .arrow, .story > div > small, .again > b, .again strong, .entry, .entry i, .n, .split i, .mini i, .bar i, .stack, .day, .day a';
 const LARGE = '.slide, .side, .best, .again'; // places with large books
 const QUOTED = '.source'; // the book under a quote
+const ON_HOME = '.now'; // the big book you are reading
 const WITH_QUOTE = '.slide, .quote'; // the quote and its book together
 const THIS_VISIT = Math.random(); // another number each time the app is opened
 const BARE_BOOKS = 0.08; // part of the books without flowers
@@ -103,6 +104,13 @@ function placeOf(el) {
   return numbers.join('.');
 }
 
+/** The text that decides the flowers of a book. A cover picture has no text of its own, so a quote or the link to the book is used where books take turns. */
+function seedOf(book) {
+  if (book.closest(QUOTED)) return `${THIS_VISIT} ${book.closest(WITH_QUOTE).textContent}`;
+  if (book.closest(ON_HOME)) return `${THIS_VISIT} ${book.closest('a').href}`;
+  return `${placeOf(book)} ${book.textContent}`;
+}
+
 const decorated = new WeakSet(); // each element gets its flowers once
 function decorateAll(root) {
   const found = root.querySelectorAll(`${BOOK}, ${DECORATED}`);
@@ -110,8 +118,7 @@ function decorateAll(root) {
     const isBook = el.matches(BOOK);
     if (decorated.has(el) || (!isBook && !el.matches(DECORATED))) continue;
     decorated.add(el);
-    const quoted = isBook && el.closest(QUOTED);
-    const random = randomFrom(quoted ? `${THIS_VISIT} ${el.closest(WITH_QUOTE).textContent}` : `${placeOf(el)} ${el.textContent}`);
+    const random = randomFrom(isBook ? seedOf(el) : `${placeOf(el)} ${el.textContent}`);
     if (isBook) decorateBook(el, random); else decorate(el, random);
   }
 }

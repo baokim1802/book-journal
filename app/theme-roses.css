@@ -81,8 +81,8 @@
   /* Only the first books of a long list, so a phone does not have to move hundreds of them. */
   .vol::after, .vol::before { --after: 1.4s; } .home { .vol::after, .vol::before, .mini i::before, .split i::after, .n::after { --after: 5s; } }
   :is(.cells, .shelf) > :nth-child(-n + 24) .vol::after, :is(.cells, .shelf) > :nth-child(-n + 24) .vol::before, :is(.slide, .side, .best, .few) .vol::after, :is(.slide, .side, .best) .vol::before { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + var(--after) + var(--later, 0s)) backwards; }
-  /* The flowers on the book open as soon as its quote shows up, for every quote. */
-  .big-quote .vol::before, .big-quote .vol::after { animation-delay: calc(var(--turned) + var(--later, 0s) / 2); } .big-quote .leaving .vol::before, .big-quote .leaving .vol::after { animation: none; }
+  /* On Home and Quotes the flowers on the book open as soon as it shows up, every time. */
+  .slide .vol::before, .slide .vol::after { animation-delay: calc(var(--turned) + var(--later, 0s) / 2); } .leaving .vol::before, .leaving .vol::after { animation: none; }
   .home .mini i::before, .home .split i::after, .home .n::after { animation: pop .9s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + var(--after) + .6s) backwards; }
 
   /* ---------- quotes ---------- */
