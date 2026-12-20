@@ -76,6 +76,7 @@ function markArrival() {
   if (turn !== shownTurn) {
     shownTurn = turn;
     turnedAt = now;
+    document.documentElement.toggleAttribute('data-odd-turn'); // the tiny flowers on Home change and open again
   }
   document.documentElement.style.setProperty('--arrived', `${Math.round(arrivedAt - now)}ms`);
   document.documentElement.style.setProperty('--turned', `${Math.round(turnedAt - now)}ms`);

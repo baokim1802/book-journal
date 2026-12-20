@@ -1,5 +1,5 @@
 // Picks the tiny flowers of the Roses background. theme-roses.css says where they go; here each book, line and button gets its own flower, size and tilt.
-// The choice follows from the text, so a flower stays the same when the page is redrawn. Only the big book on Home and the books under a quote get new flowers each time you open the app.
+// The choice follows from the text, so a flower stays the same when the page is redrawn. Home and the books under a quote get new flowers each time you open the app, and the tiny ones on Home also when the next book comes.
 
 const BLOOMS = ['mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
 const STEMS = ['bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'tulip-butter', 'lavender', 'berries', 'bell'];
@@ -16,6 +16,8 @@ const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption,
 const LARGE = '.slide, .side, .best, .again'; // places with large books
 const QUOTED = '.source'; // the book under a quote
 const ON_HOME = '.now'; // the big book you are reading
+const TINY_ON_HOME = '.shelf, .numbers-row'; // the row of books and the year in numbers
+const TURN = 'data-odd-turn'; // app.js changes it when the next book comes
 const WITH_QUOTE = '.slide, .quote'; // the quote and its book together
 const THIS_VISIT = Math.random(); // another number each time the app is opened
 const BARE_BOOKS = 0.08; // part of the books without flowers
@@ -32,6 +34,9 @@ const CORNERS = {
 const LEFT = [CORNERS.topLeft, CORNERS.bottomLeft];
 const TOP_LEFT_FIRST = [CORNERS.topLeft, CORNERS.bottomRight];
 const OPPOSITE = [TOP_LEFT_FIRST, [CORNERS.topRight, CORNERS.bottomLeft]]; // two flowers never share a side
+const SPOTS_ABOVE = ['-2px -16px auto auto', '-5px auto auto -15px']; // places around a number on Home
+const SPOTS = [...SPOTS_ABOVE, 'auto -17px 4px auto'];
+const FLOWER_ON_MONTH = 0.35; // part of the months on Home with a flower
 const SPRIG_TURN = ' rotate(180deg)'; // the sprig is the only bunch drawn for the bottom right
 
 /** Numbers from 0 to 1 that look random but are always the same for the same text. */
@@ -68,8 +73,13 @@ function plant(book, spot, corner, random, bunch, large) {
   book.style.setProperty(`--${spot}-turn`, bunch ? corner.turn + (name === 'sprig' ? SPRIG_TURN : '') : `rotate(${between(random, -50, 50).toFixed(0)}deg)`);
 }
 
+let turns = 0; // how often another book or quote came
+/** One of the places for a tiny flower on Home: any of them at first, and another one at every turn. */
+const nextPlace = (el, places) => places[(Math.floor(randomFrom(`${THIS_VISIT} ${placeOf(el)}`)() * places.length) + turns) % places.length];
+
 function decorateBook(book, random) {
   if (book.querySelector('.corner-hearts')) return; // the hearts are enough
+  for (const spot of ['--a', '--b']) book.style.removeProperty(spot); // those of the turn before
   const large = Boolean(book.closest(LARGE));
   book.style.setProperty('--later', `${between(random, 0, 0.8).toFixed(2)}s`);
   if (book.closest('.pile > :not(:last-child)')) { // the next book covers its right side
@@ -78,7 +88,7 @@ function decorateBook(book, random) {
   }
   const quoted = Boolean(book.closest(QUOTED)); // always has flowers at the top left and the bottom right
   if (!large && !quoted && random() < BARE_BOOKS) return;
-  const corners = pick(random, OPPOSITE);
+  const corners = book.closest(TINY_ON_HOME) ? nextPlace(book, OPPOSITE) : pick(random, OPPOSITE);
   const [first, second] = quoted ? TOP_LEFT_FIRST : random() < 0.5 ? corners : corners.toReversed();
   plant(book, 'a', first, random, (large && !quoted) || random() < 0.55, large);
   if (large || quoted || random() < SECOND_FLOWER) plant(book, 'b', second, random, random() < 0.25, large);
@@ -95,6 +105,10 @@ function decorate(el, random) {
   set('--bunch', art(choose(random, QUOTE_BUNCHES)));
   set('--tilt', `${between(random, -40, 40).toFixed(0)}deg`);
   set('--along', `${between(random, 8, 85).toFixed(0)}%`);
+  if (!el.closest(TINY_ON_HOME)) return;
+  set('--spot', nextPlace(el, el.closest('.lang') ? SPOTS_ABOVE : SPOTS)); // words stand right next to the language numbers
+  set('--on-month', random() < FLOWER_ON_MONTH ? art(choose(random, [...BLOOMS, ...STEMS])) : 'none');
+  set('--later', `${between(random, 0, 0.8).toFixed(2)}s`);
 }
 
 /** Where an element is on the page, such as "0.3.1": its number among its neighbors, and the same for the elements around it. */
@@ -104,11 +118,12 @@ function placeOf(el) {
   return numbers.join('.');
 }
 
-/** The text that decides the flowers of a book. A cover picture has no text of its own, so a quote or the link to the book is used where books take turns. */
-function seedOf(book) {
-  if (book.closest(QUOTED)) return `${THIS_VISIT} ${book.closest(WITH_QUOTE).textContent}`;
-  if (book.closest(ON_HOME)) return `${THIS_VISIT} ${book.closest('a').href}`;
-  return `${placeOf(book)} ${book.textContent}`;
+/** The text that decides the flowers of an element. A cover picture has no text of its own, so a quote or the link to the book is used where books take turns. */
+function seedOf(el) {
+  if (el.matches(BOOK) && el.closest(QUOTED)) return `${THIS_VISIT} ${el.closest(WITH_QUOTE).textContent}`;
+  if (el.matches(BOOK) && el.closest(ON_HOME)) return `${THIS_VISIT} ${el.closest('a').href}`;
+  const usual = `${placeOf(el)} ${el.textContent}`;
+  return el.closest(TINY_ON_HOME) ? `${THIS_VISIT} ${turns} ${usual}` : usual;
 }
 
 const decorated = new WeakSet(); // each element gets its flowers once
@@ -118,14 +133,26 @@ function decorateAll(root) {
     const isBook = el.matches(BOOK);
     if (decorated.has(el) || (!isBook && !el.matches(DECORATED))) continue;
     decorated.add(el);
-    const random = randomFrom(isBook ? seedOf(el) : `${placeOf(el)} ${el.textContent}`);
+    const random = randomFrom(seedOf(el));
     if (isBook) decorateBook(el, random); else decorate(el, random);
   }
 }
 
+/** Gives the tiny flowers on Home to other books and numbers. */
+function decorateAgain() {
+  turns += 1;
+  for (const box of document.querySelectorAll(TINY_ON_HOME)) {
+    for (const el of box.querySelectorAll('*')) decorated.delete(el);
+    decorateAll(box);
+  }
+}
+
 // Every page, list and pop-up is written as new HTML, so new elements get their flowers as they arrive, before they are on the screen.
-new MutationObserver((changes) => {
+const observer = new MutationObserver((changes) => {
   lastFrom.clear(); // the same page starts the same way
+  if (changes.some((change) => change.attributeName === TURN)) decorateAgain();
   for (const { addedNodes } of changes) for (const node of addedNodes) if (node instanceof HTMLElement && node.isConnected) decorateAll(node);
-}).observe(document.body, { childList: true, subtree: true });
+});
+observer.observe(document.body, { childList: true, subtree: true });
+observer.observe(document.documentElement, { attributeFilter: [TURN] });
 decorateAll(document.body);
