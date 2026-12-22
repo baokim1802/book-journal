@@ -501,7 +501,7 @@ async function lookUpAll(queue) {
 
 const THEMES = [['light', 'Pink'], ['dark', 'Evening'], ['', 'Same as the device']];
 const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.ROSES, 'Roses'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.SURPRISE, 'Surprise me']];
-const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Roses decorate the whole app. Surprise me changes every day.</small></fieldset>`;
+const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Each one also brings its own small friend and decorations to the whole app. Surprise me changes every day.</small></fieldset>`;
 const row = (action, label, note = '') => `<li><button data-do="${action}">${label}<small>${note}</small></button></li>`;
 
 function settingsSheet() {

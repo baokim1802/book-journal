@@ -1,6 +1,7 @@
-/* Roses: little flowers, buds, petals and vines all over the app, while this background is chosen. Another background can get a file like this one.
+/* Roses: little flowers, buds, petals and vines all over the app, while this background is chosen. The other backgrounds are in theme-charms.css.
    theme-roses.js picks the flowers: --flower, --stem, --any, --twig, --bunch and --light on each element, and --a and --b on each book. */
 [data-background='roses'] {
+  --friend: url(friend-roses.svg); /* the fox and its rose */
   --mini: url(rose-mini.webp); --pale: url(rose-mini-pale.webp); --dark: url(rose-mini-wine.webp); --bud: url(rose-budlet.webp); --leaf: url(rose-leaf.webp); --petal: url(rose-petal.webp); --sprig: url(rose-sprig.webp); --garland: url(rose-corner-classic.webp);
   --peach: url(bloom-rose-peach.webp); --butter: url(bloom-rose-butter.webp); --cream: url(bloom-rose-cream.webp); --lilac: url(bloom-rose-lilac.webp); --daisy: url(bloom-daisy.webp); --daisy-pink: url(bloom-daisy-pink.webp); --cherry: url(bloom-cherry.webp); --wildrose: url(bloom-wildrose.webp); --forget: url(bloom-forget.webp); --anemone: url(bloom-anemone.webp); --pansy: url(bloom-pansy.webp); --tulip-pink: url(bloom-tulip-pink.webp); --tulip-butter: url(bloom-tulip-butter.webp); --lavender: url(bloom-lavender.webp); --berries: url(bloom-berries.webp); --bell: url(bloom-bell.webp); --bud-cream: url(bloom-bud-cream.webp); --bud-peach: url(bloom-bud-peach.webp); --bud-wine: url(bloom-bud-wine.webp); --fern: url(bloom-fern.webp); --euca: url(bloom-euca.webp); --heartleaf: url(bloom-heartleaf.webp); --tendril: url(bloom-tendril.webp); --single: url(bloom-single.webp);
   --bunch-1: url(rose-bunch-1.webp); --bunch-2: url(rose-bunch-2.webp); --bunch-3: url(rose-bunch-3.webp); --bunch-4: url(rose-bunch-4.webp); --bunch-5: url(rose-bunch-5.webp); --bunch-6: url(rose-bunch-6.webp); --twig-1: url(rose-twig.webp); --twig-2: url(rose-twig-2.webp); --twig-3: url(rose-twig-3.webp); --twig-4: url(rose-twig-4.webp); --twig-5: url(rose-twig-5.webp); --twig-6: url(rose-twig-6.webp);
@@ -12,7 +13,9 @@
   /* Petals fall slowly behind everything. The picture repeats, so the layer moves by one picture and starts again. */
   body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: url(rose-scatter.webp) 0 0 / 1480px 680px, url(rose-rain.webp) 0 0 / 760px 680px; opacity: .5; animation: petals 70s linear infinite; }
   &:has(.home, .big-quote) body::before { background: url(rose-rain.webp) 0 0 / 760px 680px; opacity: .45; } /* only petals next to the long vine */
-  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .75; animation: var(--climb) 3s var(--ease) backwards; }
+  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: var(--friend) right 28px bottom 14px / var(--fox, 84px) no-repeat, url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .9; animation: var(--climb) 3s var(--ease) backwards; }
+
+  &:has(.stats) { --fox: 56px; } /* smaller, so the last months stay readable */
 
   /* ---------- top bar ---------- */
   #header { position: relative; z-index: 4; }
@@ -25,7 +28,7 @@
   /* ---------- titles ---------- */
   .top h1::after, .book h1::after, dialog header h2::after { content: ''; display: inline-block; width: 98px; height: 35px; margin-left: 12px; vertical-align: -5px; background: var(--twig, var(--twig-1)) center / contain no-repeat; }
   .extras h2::before, figcaption::before { content: ''; display: inline-block; width: 20px; height: 22px; margin-right: 7px; vertical-align: -4px; background: var(--any, var(--bud)) center / contain no-repeat; }
-  :is(.empty, .loading)::before { content: ''; display: block; width: 150px; height: 150px; margin: 0 auto 14px; background: url(rose-wreath.webp) center / contain no-repeat; }
+  :is(.empty, .loading)::before { content: ''; display: block; width: 150px; height: 150px; margin: 0 auto 14px; background: var(--friend) center 56% / 62px no-repeat, url(rose-wreath.webp) center / contain no-repeat; }
 
   /* ---------- buttons and fields ---------- */
   .btn::before, .chip::before { content: ''; flex: none; width: 21px; height: 20px; margin: 0 7px 0 -6px; background: var(--stem, var(--bud)) center / contain no-repeat; }
@@ -52,6 +55,7 @@
   /* ---------- home ---------- */
   /* Home stays calm: the long vine, the garland the books stand on, and a few tiny flowers that open after the big roses. When the next book comes, the tiny ones close, and others open in new places. */
   &:has(.home) #header::after, &:has(.home) #nav::before, &:has(.home) body::after { display: none; }
+  .now:not(.none)::after { content: ''; position: absolute; z-index: 2; right: 0; bottom: -14px; width: clamp(84px, 7.4vw, 124px); aspect-ratio: 4 / 3; pointer-events: none; background: var(--friend) center bottom / contain no-repeat; animation: friend-comes 1s cubic-bezier(.3, 1.4, .5, 1) calc(var(--arrived) + .8s) backwards; }
   .mini i { position: relative; } .mini i::before, .home .opt .n::after { content: ''; position: absolute; background: center / contain no-repeat; }
   .mini i::before { left: 50%; top: -10px; width: 15px; height: 15px; margin-left: -7.5px; background-image: var(--on-month, none); }
   .yr .n, .home .opt .n { position: relative; width: fit-content; } .yr .n::after { content: ''; position: absolute; width: 23px; height: 22px; background: var(--flower) center / contain no-repeat; }
@@ -129,7 +133,9 @@
   #header::after { background-size: 1060px 25px; height: 25px; inset-block-start: calc(100% - 6px); }
   #nav::before { content: ''; position: absolute; inset: auto 0 calc(100% - 7px); height: 20px; pointer-events: none; background: url(rose-garland-up.webp) center bottom / 848px 20px repeat-x; mask: var(--wipe); animation: var(--crawl) 3s var(--ease) backwards; }
   #name::before { width: 21px; height: 18px; margin: 0 6px 0 0; } #name::after { display: none; }
-  body::after { display: none; } /* the menu is there */
+  body::after { display: none; } /* the menu is there, so the fox sits on it */
+  #nav::after { content: ''; position: absolute; right: 12px; bottom: calc(100% - 4px); width: 52px; aspect-ratio: 4 / 3; pointer-events: none; background: var(--friend) center bottom / contain no-repeat; } &:has(.home, .empty, .loading) #nav::after { display: none; }
+  .now:not(.none)::after { bottom: -32px; width: 62px; } @media (max-height: 760px) { .now:not(.none)::after { bottom: -18px; width: 44px; } } /* a short phone: it stays above the titles on the shelf */
   .home { padding-top: 14px; }
   .cells:is(.sets, .agains) { padding-top: 10px; } /* room for the flowers on top of the first books */
   .again strong::after { width: 18px; height: 15px; margin-left: 5px; vertical-align: -1px; background-image: var(--flower); } /* a twig would not fit next to the title */

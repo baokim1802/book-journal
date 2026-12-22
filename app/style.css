@@ -1,17 +1,17 @@
 /* Book Journal: pink paper, wine ink. One screen per page on a computer; long lists turn pages. */
 :root {
   --paper: #f0cfcd; --panel: #f8e6e3; --ink: #3a0d1a; --soft: #75424b; --line: #3a0d1a2b; --wine: #7d1730; --on-wine: #fff4f1; --ledge: #d9a5a5;
-  --c1: #b8505e; --c2: #7d1730; --c3: #75605f; --star: #c8102e; --veil: #3a0d1a73; --shadow: 0 14px 26px -14px #3a0d1a99; --night: 0; --flat: multiply; --window: url(scene-light.webp);
+  --c1: #b8505e; --c2: #7d1730; --c3: #75605f; --star: #c8102e; --veil: #3a0d1a73; --shadow: 0 14px 26px -14px #3a0d1a99; --night: 0; --flat: multiply; --window: url(scene-light.webp); --sky: url(charm-light-sun.svg);
   --serif: 'EB Garamond', Georgia, serif; --sans: 'Be Vietnam Pro', system-ui, sans-serif; --side: max(4vw, 18px); --gap: 18px; color-scheme: light;
 }
 * { scrollbar-color: color-mix(in srgb, var(--wine) 35%, transparent) transparent; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
   --paper: #2d0d17; --panel: #3f1622; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --ledge: #1c060d;
-  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); color-scheme: dark;
+  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --sky: url(charm-light-moon.svg); color-scheme: dark;
 } }
 :root[data-theme='dark'] {
   --paper: #2d0d17; --panel: #3f1622; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --ledge: #1c060d;
-  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); color-scheme: dark;
+  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --sky: url(charm-light-moon.svg); color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }

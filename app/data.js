@@ -168,7 +168,7 @@ export const favoritesTitle = () => db.user?.data?.[FAVORITES_TITLE_KEY] || DEFA
 export const saveNames = (journal, favorites) => db.setUserData({ [NAME_KEY]: journal, [FAVORITES_TITLE_KEY]: favorites });
 
 // The picture behind the book on Home and the quote on Quotes. The names are also used in style.css and for the picture files.
-// A background can also dress the rest of the app, in its own file such as theme-roses.css.
+// Each one also dresses the rest of the app: Roses in theme-roses.css, the others in theme-charms.css.
 export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book', ROSES: 'roses' };
 export const SURPRISE = 'surprise'; // a different one each day
 const BACKGROUND_KEY = 'book_journal_background';

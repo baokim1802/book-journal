@@ -1,4 +1,4 @@
-// Picks the tiny flowers of the Roses background. theme-roses.css says where they go; here each book, line and button gets its own flower, size and tilt.
+// Picks the tiny flowers of the Roses background, and the charms of the other backgrounds. theme-roses.css and theme-charms.css say where they go; here each book, line and button gets its own flower or charm, size and tilt.
 // The choice follows from the text, so a flower stays the same when the page is redrawn. Home and the books under a quote get new flowers each time you open the app, and the tiny ones on Home also when the next book comes.
 
 const BLOOMS = ['mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
@@ -40,6 +40,9 @@ const OPPOSITE = [TOP_LEFT_FIRST, [CORNERS.topRight, CORNERS.bottomLeft]]; // tw
 const SPOTS_ABOVE = ['-2px -16px auto auto', '-5px auto auto -15px']; // places around a number on Home
 const SPOTS = [...SPOTS_ABOVE, 'auto -17px 4px auto'];
 const FLOWER_ON_MONTH = 0.35; // part of the months on Home with a flower
+const CHARMS = ['charm-1', 'charm-2', 'charm-3', 'charm-4']; // each background has its own pictures for these names
+const CHARM_ON_BOOK = 0.5; // part of the books with a charm; a large book always has one
+const CHARM_CORNERS = ['-6% auto auto -11%', 'auto auto -4% -11%', 'auto -9% -4% auto']; // the first two are on the left side
 const SPRIG_TURN = ' rotate(180deg)'; // the sprig is the only bunch drawn for the bottom right
 
 /** Numbers from 0 to 1 that look random but are always the same for the same text. */
@@ -114,6 +117,20 @@ function decorate(el, random) {
   set('--later', `${between(random, 0, 0.8).toFixed(2)}s`);
 }
 
+/** Picks the charm of a book, a title or a day. It stays the same when the next book comes. */
+function giveCharm(el, isBook) {
+  const random = randomFrom(`${placeOf(el)} ${el.textContent} ${el.closest('a')?.href ?? ''}`);
+  const set = (name, value) => el.style.setProperty(name, value);
+  const large = isBook && Boolean(el.closest(LARGE));
+  if (isBook && (el.querySelector('.corner-hearts') || (!large && random() >= CHARM_ON_BOOK))) return;
+  set('--charm', art(choose(random, CHARMS)));
+  set('--lean', `${between(random, -14, 14).toFixed(0)}deg`);
+  if (!isBook) return;
+  set('--charm-at', pick(random, el.closest('.pile > :not(:last-child)') ? CHARM_CORNERS.slice(0, 2) : CHARM_CORNERS)); // in a pile the next book covers the right side
+  set('--charm-size', `${between(random, large ? 19 : 24, large ? 23 : 30).toFixed(1)}%`);
+  set('--charm-later', `${between(random, 0, 0.8).toFixed(2)}s`);
+}
+
 /** Where an element is on the page, such as "0.3.1": its number among its neighbors, and the same for the elements around it. */
 function placeOf(el) {
   const numbers = [];
@@ -136,6 +153,7 @@ function decorateAll(root) {
     const isBook = el.matches(BOOK);
     if (decorated.has(el) || (!isBook && !el.matches(DECORATED))) continue;
     decorated.add(el);
+    giveCharm(el, isBook);
     const random = randomFrom(seedOf(el));
     if (isBook) decorateBook(el, random); else decorate(el, random);
   }

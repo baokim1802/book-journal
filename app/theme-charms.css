@@ -1,0 +1,65 @@
+/* A small world for every background except Roses: a friend that stays with your books, tiny charms, a thin edge under the bar and the shelf, and something that drifts slowly behind the page.
+   theme-roses.js picks a charm for each book and title: --charm, and --charm-at for its corner on a book. */
+[data-background='light'] { --friend: url(friend-light.svg); --edge: url(edge-light.svg); --drift: url(drift-light.svg); --charm-1: var(--sky); --charm-2: url(charm-light-2.svg); --charm-3: url(charm-light-3.svg); --charm-4: url(charm-light-4.svg); --drift-by-day: .9; }
+[data-background='water'] { --friend: url(friend-water.svg); --edge: url(edge-water.svg); --drift: url(drift-water.svg); --charm-1: url(charm-water-1.svg); --charm-2: url(charm-water-2.svg); --charm-3: url(charm-water-3.svg); --charm-4: url(charm-water-4.svg); }
+[data-background='watercolor'] { --friend: url(friend-watercolor.svg); --edge: url(edge-watercolor.svg); --drift: url(drift-watercolor.svg); --charm-1: url(charm-watercolor-1.svg); --charm-2: url(charm-watercolor-2.svg); --charm-3: url(charm-watercolor-3.svg); --charm-4: url(charm-watercolor-4.svg); }
+[data-background='silk'] { --friend: url(friend-silk.svg); --edge: url(edge-silk.svg); --drift: url(drift-silk.svg); --charm-1: url(charm-silk-1.svg); --charm-2: url(charm-silk-2.svg); --charm-3: url(charm-silk-3.svg); --charm-4: url(charm-silk-4.svg); --way: reverse; }
+[data-background='flowers'] { --friend: url(friend-flowers.svg); --edge: url(edge-flowers.svg); --drift: url(drift-flowers.svg); --charm-1: url(charm-flowers-1.svg); --charm-2: url(charm-flowers-2.svg); --charm-3: url(charm-flowers-3.svg); --charm-4: url(charm-flowers-4.svg); --way: reverse; }
+[data-background='book'] { --friend: url(friend-book.svg); --edge: url(edge-book.svg); --drift: url(drift-book.svg); --charm-1: url(charm-book-1.svg); --charm-2: url(charm-book-2.svg); --charm-3: url(charm-book-3.svg); --charm-4: url(charm-book-4.svg); }
+
+[data-background]:where(:not([data-background='roses'])) {
+  /* ---------- the page ---------- */
+  /* The picture repeats, so the layer moves by one picture and starts again. It goes up, or down with --way: reverse. */
+  body::before { --step: 680px; content: ''; position: fixed; z-index: -2; inset: 0 0 -680px; pointer-events: none; background: var(--drift) 0 0 / 760px 680px; opacity: calc(var(--drift-by-day, .6) * (1 - var(--night)) + .4 * var(--night)); animation: float-up 90s linear infinite var(--way, normal); }
+  /* The friend sits in the corner of the page. On Home it sits next to the book you are reading. */
+  body::after, .now::after { content: ''; pointer-events: none; aspect-ratio: 4 / 3; background: var(--friend) center bottom / contain no-repeat; }
+  body::after { position: fixed; z-index: -1; right: 18px; bottom: 6px; width: 104px; animation: friend-comes 1s cubic-bezier(.3, 1.4, .5, 1) .8s backwards; }
+  &:has(.home, .empty, .loading, .signin) body::after, .now.none::after { display: none; } /* it is already somewhere else on these pages */
+  &:has(.stats) body::after { right: 2px; width: 52px; } /* smaller, so the last month stays readable */
+  .now::after { position: absolute; z-index: 2; right: 0; bottom: -14px; width: clamp(84px, 7.4vw, 124px); animation: friend-comes 1s cubic-bezier(.3, 1.4, .5, 1) calc(var(--arrived) + .8s) backwards; }
+
+  /* ---------- top bar and shelf ---------- */
+  #header { position: relative; z-index: 4; }
+  #header::after, .shelf::after { content: ''; position: absolute; pointer-events: none; height: 22px; background: var(--edge) center 0 / 352px 22px repeat-x; }
+  #header::after { inset: 100% 0 auto; } .shelf::after { inset: auto 0 2px; }
+  &:has(.home) #header::after { display: none; }
+  .page, .book { padding-top: 26px; }
+  #name::before, #name::after { content: ''; display: inline-block; width: 24px; height: 24px; margin: 0 9px; vertical-align: -2px; background: var(--charm-1) center / contain no-repeat; }
+  #nav a, #to-stats { position: relative; }
+  :is(#nav a, #to-stats)[aria-current]::after { content: ''; position: absolute; left: calc(50% - 9px); bottom: -8px; width: 18px; height: 18px; background: var(--charm, var(--charm-1)) center / contain no-repeat; }
+
+  @media (max-width: 1000px) { #name::before, #name::after { display: none; } } /* no room next to the menu */
+
+  /* ---------- titles, dates and messages ---------- */
+  .top h1::after, .book h1::after, dialog header h2::after, .score .n::before { content: ''; display: inline-block; width: 28px; height: 28px; margin-left: 11px; vertical-align: -3px; rotate: var(--lean, 0deg); background: var(--charm) center / contain no-repeat; }
+  .score .n::before { width: 32px; height: 32px; margin: 0 9px 0 0; }
+  figcaption::before, .extras h2::before { content: ''; display: inline-block; width: 19px; height: 19px; margin-right: 7px; vertical-align: -3px; background: var(--charm) center / contain no-repeat; }
+  .day { position: relative; } .day.today::after { content: ''; position: absolute; right: 3px; top: 3px; width: 22px; height: 22px; background: var(--charm) center / contain no-repeat; }
+  :is(.empty, .loading)::before, .signin::before { content: ''; display: block; width: 132px; height: 99px; margin: 0 auto 12px; background: var(--friend) center / contain no-repeat; }
+  #toast::before { content: ''; display: inline-block; width: 19px; height: 19px; margin: 0 8px 0 -6px; vertical-align: -4px; background: var(--charm-1) center / contain no-repeat; }
+  dialog header { margin: 0 -32px; padding: 34px 32px 6px; background: var(--edge) center 0 / 352px 22px repeat-x, var(--panel); }
+
+  /* ---------- books and quotes ---------- */
+  /* A charm on one corner of some books, a little past the edge. A book without one has no --charm. */
+  .vol::after { content: ''; position: absolute; z-index: 1; inset: var(--charm-at, auto); width: var(--charm-size, 0); aspect-ratio: 1; pointer-events: none; transform: translateZ(1px); rotate: var(--lean, 0deg); background: var(--charm, none) center / contain no-repeat; }
+  .unread .vol::after { opacity: .7; }
+  :is(.slide, .side, .shelf) .vol::after { animation: charm-comes .8s cubic-bezier(.3, 1.5, .5, 1) calc(var(--arrived) + 1.2s + var(--charm-later, 0s)) backwards; }
+  .slide .vol::after { animation-delay: calc(var(--turned) + var(--sliding, 0s) * .6 + .3s); }
+  .quote { position: relative; } .quote::after { content: ''; position: absolute; right: 12px; top: 12px; width: 26px; height: 26px; rotate: var(--lean, 0deg); background: var(--charm) center / contain no-repeat; } .quote p { padding-right: 26px; }
+}
+@keyframes friend-comes { from { opacity: 0; translate: 0 26px; scale: .7; } }
+@keyframes charm-comes { from { opacity: 0; scale: 0; } }
+@media (prefers-reduced-motion: reduce) { [data-background]:where(:not([data-background='roses'])) :is(*, body)::before, [data-background]:where(:not([data-background='roses'])) :is(*, body)::after { animation: none !important; } }
+@media (max-width: 800px) { [data-background]:where(:not([data-background='roses'])) {
+  #header { position: fixed; z-index: 5; }
+  #header::after, .shelf::after { height: 17px; background-size: 272px 17px; }
+  .page, .book { padding-top: 20px; }
+  #name::before { display: inline-block; width: 20px; height: 20px; margin: 0 7px 0 0; } #name::after { display: none; }
+  body::after { display: none; } /* the menu is there, so the friend sits on it */
+  #nav::before { content: ''; position: absolute; right: 12px; bottom: calc(100% - 4px); width: 52px; aspect-ratio: 4 / 3; pointer-events: none; background: var(--friend) center bottom / contain no-repeat; }
+  &:has(.home, .empty, .loading) #nav::before { display: none; }
+  #nav [aria-current]::after { bottom: -3px; }
+  .now::after { right: 0; bottom: -32px; width: 62px; } @media (max-height: 760px) { .now::after { bottom: -18px; width: 44px; } } /* a short phone: it stays above the titles on the shelf */
+  .top h1::after { width: 22px; height: 22px; margin-left: 7px; } .top:has(.btn, .arrow) h1::after { display: none; } /* no room next to buttons */
+  dialog header { margin: 0 -20px; padding: 32px 20px 6px; }
+} }
