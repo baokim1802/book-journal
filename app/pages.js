@@ -227,10 +227,14 @@ export function series(id) {
 
 const source = (q) => `<span class="source">${q.book ? bookLink(q.book, `${volume(q.book)}<span>${q.character_name ? `<small>${esc(q.character_name)}</small>` : ''}<strong>${esc(q.book.title)}</strong></span>`) : `<small>${esc(q.character_name)}</small>`}
   <small>${line(q.chapter && `Chapter ${q.chapter}`, q.page && `Page ${q.page}`)}</small></span>`;
-const editQuote = (q) => `<button class="link" data-do="edit-quote" data-id="${q.id}">Edit</button>`;
-/** Puts the quote on Home for today. The words stay the same when it is on, because they also decide the flowers. */
-const homeButton = (q) => `<button class="link" data-do="home-quote" data-id="${q.id}" aria-pressed="${q === chosenQuote()}">Show on Home</button>`;
-const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: state.quotes.indexOf(q) })}"><p>${esc(q.quote)}</p></a><footer>${source(q)}<span class="links">${homeButton(q)}${editQuote(q)}</span></footer></article>`;
+const PICTURE = { HOUSE: 'M2.5 7.6 8 2.6l5.5 5M4 6.4v7h8v-7', PENCIL: 'M3 13l.7-2.9 7-7 2.2 2.2-7 7zM9.6 4.2l2.2 2.2' };
+/** A small round button with a picture. `label` is what it does, for pointing at it and for screen readers. */
+const pictureButton = (action, q, path, label, pressed = '') => `<button class="icon" data-do="${action}" data-id="${q.id}" aria-label="${label}" title="${label}" ${pressed}><svg viewBox="0 0 16 16" aria-hidden="true"><path d="${path}"/></svg></button>`;
+/** The pencil under a quote opens it to change. */
+const editQuote = (q) => `<span class="links">${pictureButton('edit-quote', q, PICTURE.PENCIL, 'Edit')}</span>`;
+/** The buttons under a quote: a house puts it on Home for today and is filled while it is there, then the pencil. */
+const quoteButtons = (q) => `<span class="links">${pictureButton('home-quote', q, PICTURE.HOUSE, 'Show on Home', `aria-pressed="${q === chosenQuote()}"`)}${pictureButton('edit-quote', q, PICTURE.PENCIL, 'Edit')}</span>`;
+const quoteCard = (q) => `<article class="quote"><a href="${link('quotes', { i: state.quotes.indexOf(q) })}"><p>${esc(q.quote)}</p></a><footer>${source(q)}${quoteButtons(q)}</footer></article>`;
 
 export function quotes(params) {
   const all = state.quotes;
@@ -243,7 +247,7 @@ export function quotes(params) {
   const i = params.has('i') ? Math.min(Number(params.get('i')) || 0, all.length - 1) : all.indexOf(pickOfTheDay(all, today()));
   const q = all[i];
   return `<div class="page"><div class="top"><h1>Quotes</h1>${buttons}<small>${i + 1} of ${all.length}</small></div>
-    <div class="big-quote" data-swipe>${vine()}${arrow('i', (i || all.length) - 1, 'Quote before', all.length > 1)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${homeButton(q)}${editQuote(q)}</div></div></div>${arrow('i', (i + 1) % all.length, 'Next quote', all.length > 1, true)}</div></div>`;
+    <div class="big-quote" data-swipe>${vine()}${arrow('i', (i || all.length) - 1, 'Quote before', all.length > 1)}<div class="stage" data-at="${i}" data-count="${all.length}"><div class="slide"><p class="${quoteSize(q)}">${esc(q.quote)}</p><div class="row">${source(q)}${quoteButtons(q)}</div></div></div>${arrow('i', (i + 1) % all.length, 'Next quote', all.length > 1, true)}</div></div>`;
 }
 
 /** The long list on a page: its entries, how to draw one, and the least space one needs (in pixels). Null for pages without one. */
