@@ -179,7 +179,7 @@ export const saveNames = (journal, favorites) => db.setUserData({ [NAME_KEY]: jo
 
 // The picture behind the book on Home and the quote on Quotes. The names are also used in style.css and for the picture files.
 // Each one also dresses the rest of the app: Roses in theme-roses.css, the others in theme-charms.css.
-export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book', ROSES: 'roses', EGG: 'egg', MINE: 'mine' };
+export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book', ROSES: 'roses', MINE: 'mine' };
 export const SURPRISE = 'surprise'; // a different one each day
 const BACKGROUND_KEY = 'book_journal_background';
 /** My pictures needs at least one picture. */

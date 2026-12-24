@@ -1,17 +1,17 @@
 /* Book Journal: pink paper, wine ink. One screen per page on a computer; long lists turn pages. */
 :root {
   --paper: #f0cfcd; --panel: #f8e6e3; --ink: #3a0d1a; --soft: #75424b; --line: #3a0d1a2b; --wine: #7d1730; --on-wine: #fff4f1; --ledge: #d9a5a5;
-  --c1: #b8505e; --c2: #7d1730; --c3: #75605f; --star: #c8102e; --veil: #3a0d1a73; --shadow: 0 14px 26px -14px #3a0d1a99; --night: 0; --flat: multiply; --window: url(scene-light.webp); --plate: url(scene-egg.svg); --table: url(scene-mine.svg); --sky: url(charm-light-sun.svg);
+  --c1: #b8505e; --c2: #7d1730; --c3: #75605f; --star: #c8102e; --veil: #3a0d1a73; --shadow: 0 14px 26px -14px #3a0d1a99; --night: 0; --flat: multiply; --window: url(scene-light.webp); --table: url(scene-mine.svg); --sky: url(charm-light-sun.svg);
   --serif: 'EB Garamond', Georgia, serif; --sans: 'Be Vietnam Pro', system-ui, sans-serif; --side: max(4vw, 18px); --gap: 18px; color-scheme: light;
 }
 * { scrollbar-color: color-mix(in srgb, var(--wine) 35%, transparent) transparent; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme='light']) {
   --paper: #2d0d17; --panel: #3f1622; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --ledge: #1c060d;
-  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --plate: url(scene-egg-dark.svg); --table: url(scene-mine-dark.svg); --sky: url(charm-light-moon.svg); color-scheme: dark;
+  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --table: url(scene-mine-dark.svg); --sky: url(charm-light-moon.svg); color-scheme: dark;
 } }
 :root[data-theme='dark'] {
   --paper: #2d0d17; --panel: #3f1622; --ink: #f9e2dd; --soft: #d3a4a4; --line: #f9e2dd2e; --wine: #eeb8b6; --on-wine: #2d0d17; --ledge: #1c060d;
-  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --plate: url(scene-egg-dark.svg); --table: url(scene-mine-dark.svg); --sky: url(charm-light-moon.svg); color-scheme: dark;
+  --c1: #b4505f; --c2: #eeb8b6; --c3: #a08a8a; --star: #ff8d93; --veil: #12040999; --shadow: 0 14px 26px -14px #000c; --night: 1; --flat: normal; --window: url(scene-light-dark.webp); --table: url(scene-mine-dark.svg); --sky: url(charm-light-moon.svg); color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
@@ -143,11 +143,9 @@ img { opacity: 0; transition: opacity .6s; } img.here { opacity: 1; } .cover:has
 [data-background='roses'] { --scene: none; --by-day: .88; --by-night: .8; } /* the vine is in theme-roses.css */
 [data-background='book'] { --scene: url(scene-book.webp); --reach: -10% -4% -12%; --by-day: .72; --by-night: .36; --phone-at: 50% 100%; --phone-size: 100% auto; --quote-phone: 118% auto; --quote-at: 50% 72%; }
 [data-background='mine'] { --scene: var(--table); --reach: -11% -4% -10% -9%; --by-day: .95; --by-night: .85; --quote-at: 49% 50%; --quote-phone: auto 100%; }
-[data-background='egg'] { --scene: var(--plate); --reach: -11% -4% -10% -9%; --by-day: .95; --by-night: .85; --quote-at: 49% 50%; --quote-phone: auto 100%; }
-@media (max-width: 800px) { [data-background='egg'] .big-quote:has(.medium, .long) { --quote-phone: auto 152%; } } /* a longer quote needs the whole plate, so the sleeping egg on its edge is out of sight */
 .scenes { display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 12px 10px; margin-bottom: 8px; } .scenes label { position: relative; display: grid; gap: 5px; font-size: 13px; text-align: center; cursor: pointer; } .scenes input { position: absolute; opacity: 0; pointer-events: none; }
 .scene { position: relative; display: grid; place-items: center; height: 62px; overflow: hidden; border-radius: 8px; border: 1px solid var(--line); background: var(--picture) center / 125% auto no-repeat var(--paper); font: italic 500 30px / 1 var(--serif); color: var(--wine); } .scene:not(.scene-surprise)::after { content: ''; position: absolute; left: 20%; top: 20%; height: 60%; aspect-ratio: 2 / 3; background: var(--c1); box-shadow: 2px 3px 5px -1px #3a0d1a80; } .scene-surprise::after { content: '?'; } :checked + .scene { outline: 2px solid var(--wine); outline-offset: 2px; } :focus-visible + .scene { outline-offset: 4px; outline: 2px solid var(--wine); }
-.scene-light { --picture: url(scene-light-small.webp); } .scene-water { --picture: url(scene-water-small.webp); } .scene-watercolor { --picture: url(scene-watercolor-small.webp); } .scene-silk { --picture: url(scene-silk-small.webp); } .scene-flowers { --picture: url(scene-flowers-small.webp); } .scene-book { --picture: url(scene-book-small.webp); } .scene-roses { --picture: url(scene-roses-small.webp); } .scene-egg { --picture: url(scene-egg-small.svg); } .scene-mine { --picture: var(--my-picture, url(scene-mine.svg)); background-position: 88% 50%; background-size: auto 86%; }
+.scene-light { --picture: url(scene-light-small.webp); } .scene-water { --picture: url(scene-water-small.webp); } .scene-watercolor { --picture: url(scene-watercolor-small.webp); } .scene-silk { --picture: url(scene-silk-small.webp); } .scene-flowers { --picture: url(scene-flowers-small.webp); } .scene-book { --picture: url(scene-book-small.webp); } .scene-roses { --picture: url(scene-roses-small.webp); } .scene-mine { --picture: var(--my-picture, url(scene-mine.svg)); background-position: 88% 50%; background-size: auto 86%; }
 .pieces { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 16px 12px; margin: 14px 0; } .piece { display: grid; gap: 6px; align-content: end; justify-items: center; } .piece label:has(img) { position: relative; cursor: pointer; } .piece img { display: block; max-width: 100%; height: 104px; object-fit: contain; } .piece label:has(img) input { position: absolute; left: 0; top: 0; width: 20px; height: 20px; accent-color: var(--wine); } .piece label:has(input:not(:checked)) img.here { opacity: .4; } .piece .field { margin: 0; } .piece select { width: 136px; padding-right: 18px; font-size: 13px; }
 
 /* ---------- quotes ---------- */
