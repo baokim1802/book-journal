@@ -2,6 +2,7 @@
 import { watchTips } from './charts.js';
 import * as data from './data.js';
 import { ensureSignedIn } from './login.js';
+import { readPicture } from './my-pictures.js';
 import { readNotionExport } from './notion-import.js';
 import * as pages from './pages.js';
 import { ADD_RESULT, FORMAT, KEY_HEADER, KEY_PREFIX, LANGUAGE, LOOKUP, MAX_RATING, STATUS, STATUS_LABEL, sameText, sha256Hex } from './rules.js';
@@ -14,6 +15,7 @@ const { TABLE, state, bookById } = data;
 const config = window.BOOK_SUPABASE; // written into index.html by scripts/build.js
 const THEME = 'book:theme';
 const SHOWN_BACKGROUND = 'book:background';
+const PICTURE_TURNS = 'book:picture-turns';
 const POLL_MS = 8000;
 const LOOKUPS_AT_ONCE = 2;
 const FAILURES_BEFORE_STOP = 3;
@@ -75,6 +77,9 @@ function markArrival(sliding = 0) {
   const turn = [page, params.get('i'), params.get('view')].join(); // not the whole address: another year on Home keeps the book
   if (turn !== shownTurn) {
     shownTurn = turn;
+    turns += 1;
+    localStorage.setItem(PICTURE_TURNS, turns);
+    showMyPictures();
     turnedAt = now;
     document.documentElement.style.setProperty('--sliding', `${sliding}ms`);
     document.documentElement.toggleAttribute('data-odd-turn'); // the tiny flowers on Home close, and others open
@@ -87,6 +92,7 @@ function draw() {
   const place = where();
   if (place.page !== shownPage) {
     shownPage = place.page;
+    visits += 1;
     arrivedAt = performance.now();
     document.documentElement.toggleAttribute('data-odd-visit'); // the bars stay on the screen, so only a change starts their animation again
   }
@@ -95,6 +101,7 @@ function draw() {
   document.title = name;
   document.documentElement.dataset.background = data.background();
   localStorage.setItem(SHOWN_BACKGROUND, data.background()); // index.html puts it on before the journal is open
+  showMyPictures();
   document.getElementById('header').hidden = false;
   document.getElementById('name').textContent = name;
   document.getElementById('nav').innerHTML = MENU.map(([page, label]) => `<a class="${page === 'stats' ? 'phone' : ''}" href="#/${page}" ${page === current ? 'aria-current="page"' : ''}>${label}</a>`).join('');
@@ -105,6 +112,35 @@ function draw() {
   fillList();
   watchLookups();
   turnByItself();
+}
+
+const CHARM_NAMES = ['--charm-1', '--charm-2', '--charm-3', '--charm-4'];
+const PICTURE_NAMES = ['--friend', ...CHARM_NAMES, '--corner-1', '--corner-2', '--my-scene'];
+let turns = Number(localStorage.getItem(PICTURE_TURNS)) || 0; // goes up with every page, book and quote, and goes on after a refresh
+let visits = turns; // goes up with every page
+/** The same list, starting `by` places later. */
+const startAt = (list, by) => list.map((_, i) => list[(i + by) % list.length]);
+
+/** Gives your own pictures to the styles. theme-charms.css says where they go. They take turns: the one by your book with every page, book and quote, the others with every page. */
+function showMyPictures() {
+  const all = data.myPictures();
+  const { style } = document.documentElement;
+  const give = (name, picture) => { if (picture) style.setProperty(name, `url("${picture.url}")`); else style.removeProperty(name); };
+  const at = (place, by) => startAt(all.filter((p) => p.place === place), by);
+  const friends = at(data.PLACE.FRIEND, visits), charms = at(data.PLACE.CHARM, visits);
+  give('--my-picture', all.find((p) => p.place === data.PLACE.FRIEND) ?? all[0]); // for the choice in Settings
+  const isOn = data.background() === data.BACKGROUND.MINE;
+  const [scene] = isOn ? at(data.PLACE.SCENE, visits) : [];
+  document.documentElement.toggleAttribute('data-my-scene', Boolean(scene));
+  if (!isOn) return PICTURE_NAMES.forEach((name) => give(name));
+  give('--my-scene', scene);
+  const [friend] = friends.length ? at(data.PLACE.FRIEND, turns) : charms;
+  give('--friend', friend);
+  const small = startAt([...charms, ...friends].slice(0, CHARM_NAMES.length), visits); // with few pictures for covers, those by your book help out
+  CHARM_NAMES.forEach((name, i) => give(name, small[i % small.length]));
+  const others = [...friends, ...charms].filter((p) => p !== friend);
+  give('--corner-1', others[0]);
+  give('--corner-2', others[1]);
 }
 
 /** What slides: the book on Home and the quote on Quotes, each with the function that draws it. */
@@ -381,6 +417,12 @@ async function storyOf(book, twinId) {
 }
 
 const FORMS = {
+  async pictures(f) {
+    const kept = cut.flatMap((p, i) => (f[`keep-${i}`] ? [{ blob: p.blob, place: f[`place-${i}`] }] : []));
+    if (!kept.length) throw new Error('Tick at least one picture.');
+    await data.addPictures(kept);
+    toast(`Added ${plural(kept.length, 'picture')}`);
+  },
   async add(f) {
     const status = f.later ? STATUS.TBR : STATUS.READING;
     const added = await data.addBook({ title: f.title, authors: splitList(f.authors), status, day: f.day ?? today(), language: orNull(f.language), format: orNull(f.format) });
@@ -500,7 +542,7 @@ async function lookUpAll(queue) {
 // ---------- settings ----------
 
 const THEMES = [['light', 'Pink'], ['dark', 'Evening'], ['', 'Same as the device']];
-const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.ROSES, 'Roses'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.SURPRISE, 'Surprise me']];
+const BACKGROUNDS = [[data.BACKGROUND.LIGHT, 'Window light'], [data.BACKGROUND.ROSES, 'Roses'], [data.BACKGROUND.FLOWERS, 'Pressed flowers'], [data.BACKGROUND.WATER, 'Water drop'], [data.BACKGROUND.WATERCOLOR, 'Watercolor'], [data.BACKGROUND.SILK, 'Silk'], [data.BACKGROUND.BOOK, 'Open book'], [data.BACKGROUND.EGG, 'Sleepy egg'], [data.BACKGROUND.MINE, 'My pictures'], [data.SURPRISE, 'Surprise me']];
 const backgroundChoice = () => `<fieldset class="field"><legend>Background</legend><div class="scenes">${BACKGROUNDS.map(([id, label]) => `<label><input type="radio" name="background" value="${id}" ${id === data.chosenBackground() ? 'checked' : ''} data-do-change="background"><span class="scene scene-${id}"></span>${label}</label>`).join('')}</div><small>Behind the book on Home and the quote on Quotes. Each one also brings its own small friend and decorations to the whole app. Surprise me changes every day.</small></fieldset>`;
 const row = (action, label, note = '') => `<li><button data-do="${action}">${label}<small>${note}</small></button></li>`;
 
@@ -510,7 +552,23 @@ function settingsSheet() {
     ${field('Title of your favorites list', 'favorites', { value: data.favoritesTitle(), attrs: `maxlength="${data.MAX_NAME}"`, hint: `The books with hearts, in Collections. Leave it empty for "${data.DEFAULT_FAVORITES_TITLE}".` })}${buttons()}`)}
     ${choice('Colors', 'theme', THEMES, localStorage.getItem(THEME) ?? '', 'data-do-change="theme"')}
     ${backgroundChoice()}
-    <ul class="list">${row('fill-sheet', 'Fill in missing details', bulk ? 'Working…' : left || '')}${row('import-sheet', 'Import from Notion')}${row('keys-sheet', 'iPhone Shortcuts')}${row('backup', 'Download a backup', 'Everything except pictures')}${row('sign-out', 'Sign out', esc(db.user.email))}</ul>`);
+    <ul class="list">${row('pictures-sheet', 'My pictures', data.myPictures().length || 'Add your own')}${row('fill-sheet', 'Fill in missing details', bulk ? 'Working…' : left || '')}${row('import-sheet', 'Import from Notion')}${row('keys-sheet', 'iPhone Shortcuts')}${row('backup', 'Download a backup', 'Everything except pictures')}${row('sign-out', 'Sign out', esc(db.user.email))}</ul>`);
+}
+
+const PLACES = [[data.PLACE.FRIEND, 'By your book'], [data.PLACE.CHARM, 'On covers'], [data.PLACE.SCENE, 'Behind the book']];
+let cut = []; // the pictures from the last files, before you save them
+
+function picturesSheet() {
+  const saved = data.myPictures();
+  openSheet('My pictures', `<p>Choose pictures from this device. A plain background is cut away, and a sheet with several figures becomes single pictures. You see the result before anything is saved.</p>
+    <label class="btn primary">Add pictures<input type="file" accept="image/*" multiple hidden data-do-change="pictures"></label>
+    <div class="pieces">${saved.map((p) => `<div class="piece">${picture(p.url)}${select('Place', `place-${p.file}`, PLACES, p.place, { attrs: `data-do-change="picture-place" data-file="${esc(p.file)}"` })}<button class="link" data-do="remove-picture" data-file="${esc(p.file)}">Delete</button></div>`).join('')}</div>
+    ${saved.length ? `<p><small>${saved.length} of ${data.MAX_PICTURES}. Anyone who has the exact link to a picture can open it.</small></p>` : ''}`);
+}
+
+/** Shows what was cut out of the files, to choose from. */
+function cutSheet() {
+  openSheet('Choose what to keep', form('pictures', '', `<div class="pieces">${cut.map((p, i) => `<div class="piece"><label><input type="checkbox" name="keep-${i}" ${p.chosen ? 'checked' : ''} aria-label="Keep this picture">${picture(p.url)}</label>${select('Place', `place-${i}`, PLACES, p.place)}</div>`).join('')}</div>${buttons()}`));
 }
 
 function fillSheet() {
@@ -666,6 +724,13 @@ const ACTIONS = {
   bulk: () => lookUpAll(data.missingDetails()),
   'bulk-covers': () => lookUpAll(data.missingCovers()),
   'stop-bulk': () => { bulk.stop = true; toast('Stopping after the books that are being looked up now.'); },
+  'pictures-sheet': picturesSheet,
+  async 'remove-picture'(el) {
+    if (!await ask('Delete this picture?', 'Delete')) return;
+    await data.removePicture(data.myPictures().find((p) => p.file === el.dataset.file));
+    picturesSheet();
+    draw();
+  },
   'import-now': importNow,
   'new-key': () => openSheet('New key', form('key', '', `${field('Name', 'name', { value: 'iPhone', required: true })}${buttons()}`)),
   async copy(el) { await navigator.clipboard.writeText(el.dataset.text); toast('Copied'); },
@@ -706,7 +771,21 @@ const CHANGES = {
     if (el.value) localStorage.setItem(THEME, el.value); else localStorage.removeItem(THEME);
     document.documentElement.dataset.theme = el.value;
   },
+  async pictures(el) {
+    const files = [...el.files];
+    el.closest('label').firstChild.textContent = 'Cutting…';
+    const read = [];
+    try { for (const file of files) read.push(...await readPicture(file)); } catch (err) { picturesSheet(); throw err; }
+    for (const p of cut) URL.revokeObjectURL(p.url);
+    cut = read.map((p) => ({ ...p, url: URL.createObjectURL(p.blob) }));
+    cutSheet();
+  },
+  async 'picture-place'(el) {
+    try { await data.placePicture(el.dataset.file, el.value); } finally { picturesSheet(); }
+    draw();
+  },
   async background(el) {
+    if (el.value === data.BACKGROUND.MINE && !data.myPictures().length) return picturesSheet(); // it needs pictures first
     try {
       await data.chooseBackground(el.value);
     } catch (err) {

@@ -98,6 +98,13 @@ export function createClient({ url, publishableKey, storage }) {
       await call('/auth/v1/user', { method: 'PUT', token: await token(), body: { password } });
     },
 
+    /** Reads the settings again, in case another device changed them. */
+    async refreshUser() {
+      const t = await token();
+      const user = await call('/auth/v1/user', { token: t });
+      keep({ ...session, user });
+    },
+
     /** Saves small settings with the account, so every device has them. Other settings stay as they are. */
     async setUserData(data) {
       const t = await token();
@@ -147,10 +154,12 @@ export function createClient({ url, publishableKey, storage }) {
       return call(`/functions/v1/${fn}`, { method: 'POST', token: await token(), body });
     },
 
+    publicUrl: (bucket, path) => `${base}/storage/v1/object/public/${bucket}/${path}`,
+
     /** Stores a picture and returns its public address. */
     async upload(bucket, path, blob) {
       await call(`/storage/v1/object/${bucket}/${path}`, { method: 'POST', token: await token(), body: blob, raw: true, headers: { 'Content-Type': blob.type } });
-      return `${base}/storage/v1/object/public/${bucket}/${path}`;
+      return this.publicUrl(bucket, path);
     },
 
     async removeFile(bucket, path) {

@@ -119,19 +119,22 @@ const WEBP_MOVES = 0x02;
 const BYTES_PER_MB = 1024 * 1024;
 
 /** The kind of a moving picture, or null for a still one. Read from the file itself, because its name can be wrong. */
-async function movingKind(file) {
+export async function movingKind(file) {
   const bytes = new Uint8Array(await file.slice(0, HEADER_BYTES).arrayBuffer());
   const text = String.fromCharCode(...bytes);
   if (text.startsWith('GIF8')) return GIF;
   return text.startsWith('RIFF') && text.slice(8, 16) === 'WEBPVP8X' && bytes[WEBP_FLAGS_AT] & WEBP_MOVES ? WEBP : null;
 }
 
+const checkSize = (blob) => { if (blob.size > MAX_IMAGE_BYTES) throw new Error(`This picture is ${(blob.size / BYTES_PER_MB).toFixed(1)} MB. Choose one of ${MAX_IMAGE_BYTES / BYTES_PER_MB} MB or less.`); };
+const store = (file, blob) => db.upload(IMAGE_BUCKET, `${db.user.id}/${file}`, blob);
+
 /** Saves a picture in your account. Photos are made smaller; moving pictures are saved as they are, because making them smaller would stop them. */
 export async function uploadImage(file) {
   const moving = await movingKind(file);
-  if (moving && file.size > MAX_IMAGE_BYTES) throw new Error(`This moving picture is ${(file.size / BYTES_PER_MB).toFixed(1)} MB. Choose one of ${MAX_IMAGE_BYTES / BYTES_PER_MB} MB or less.`);
+  if (moving) checkSize(file);
   const picture = moving ? new Blob([file], { type: moving.type }) : await smallerPicture(file);
-  return db.upload(IMAGE_BUCKET, `${db.user.id}/${crypto.randomUUID()}.${moving ? moving.ext : 'jpg'}`, picture);
+  return store(`${crypto.randomUUID()}.${moving ? moving.ext : 'jpg'}`, picture);
 }
 
 /** Deletes pictures that are stored in your account. Links to other websites are left alone. */
@@ -144,13 +147,20 @@ export async function removeImages(urls) {
 
 const MAX_SIDE = 1200;
 const JPEG_QUALITY = 0.85;
-/** Turns a photo into a JPEG of at most 1200 pixels. Throws when this browser can't open the file. */
+/** Throws when this browser can't open the file. */
+export async function openPicture(file) {
+  try { return await createImageBitmap(file); } catch { throw new Error(`This browser can't open "${file.name ?? 'the picture'}". Use a JPG or PNG.`); }
+}
+/** Draws a picture with no side longer than `side` pixels. A smaller one keeps its size. */
+export function toCanvas(picture, side) {
+  const scale = Math.min(1, side / Math.max(picture.width, picture.height));
+  const canvas = Object.assign(document.createElement('canvas'), { width: Math.max(1, Math.round(picture.width * scale)), height: Math.max(1, Math.round(picture.height * scale)) });
+  canvas.getContext('2d').drawImage(picture, 0, 0, canvas.width, canvas.height);
+  return canvas;
+}
+/** Turns a photo into a JPEG of at most 1200 pixels. */
 async function smallerPicture(file) {
-  let bitmap;
-  try { bitmap = await createImageBitmap(file); } catch { throw new Error(`This browser can't open "${file.name ?? 'the picture'}". Use a JPG or PNG.`); }
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = Object.assign(document.createElement('canvas'), { width: Math.round(bitmap.width * scale), height: Math.round(bitmap.height * scale) });
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  const canvas = toCanvas(await openPicture(file), MAX_SIDE);
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', JPEG_QUALITY));
 }
 
@@ -169,16 +179,54 @@ export const saveNames = (journal, favorites) => db.setUserData({ [NAME_KEY]: jo
 
 // The picture behind the book on Home and the quote on Quotes. The names are also used in style.css and for the picture files.
 // Each one also dresses the rest of the app: Roses in theme-roses.css, the others in theme-charms.css.
-export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book', ROSES: 'roses' };
+export const BACKGROUND = { WATER: 'water', LIGHT: 'light', WATERCOLOR: 'watercolor', SILK: 'silk', FLOWERS: 'flowers', BOOK: 'book', ROSES: 'roses', EGG: 'egg', MINE: 'mine' };
 export const SURPRISE = 'surprise'; // a different one each day
 const BACKGROUND_KEY = 'book_journal_background';
+/** My pictures needs at least one picture. */
+const backgrounds = () => Object.values(BACKGROUND).filter((name) => name !== BACKGROUND.MINE || myPictures().length);
 export const chosenBackground = () => {
   const saved = db.user?.data?.[BACKGROUND_KEY];
-  return saved === SURPRISE || Object.values(BACKGROUND).includes(saved) ? saved : BACKGROUND.LIGHT;
+  return saved === SURPRISE || backgrounds().includes(saved) ? saved : BACKGROUND.LIGHT;
 };
 /** The background on the screen today. */
-export const background = () => (chosenBackground() === SURPRISE ? pickOfTheDay(Object.values(BACKGROUND), today()) : chosenBackground());
+export const background = () => (chosenBackground() === SURPRISE ? pickOfTheDay(backgrounds(), today()) : chosenBackground());
 export const chooseBackground = (name) => db.setUserData({ [BACKGROUND_KEY]: name });
+
+// Your own pictures for the background My pictures. The list is saved with the account, so it stays short: file names and places only.
+export const PLACE = { FRIEND: 'friend', CHARM: 'charm', SCENE: 'scene' };
+export const MAX_PICTURES = 16;
+const PICTURES_KEY = 'book_journal_pictures';
+const PICTURE_EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', [GIF.type]: GIF.ext, [WEBP.type]: WEBP.ext };
+const savedPictures = () => db.user?.data?.[PICTURES_KEY] ?? [];
+/** Each one: { file, place, url }. */
+export const myPictures = () => savedPictures().map((p) => ({ ...p, url: db.publicUrl(IMAGE_BUCKET, `${db.user.id}/${p.file}`) }));
+
+/** Saves pictures, each { blob, place }, and puts the background My pictures on. All of them are saved, or none. */
+export async function addPictures(pictures) {
+  await db.refreshUser();
+  const room = MAX_PICTURES - savedPictures().length;
+  if (pictures.length > room) throw new Error(`There is room for ${room} more. You can keep ${MAX_PICTURES} pictures.`);
+  for (const { blob } of pictures) checkSize(blob);
+  const added = pictures.map(({ blob, place }) => ({ file: `${crypto.randomUUID()}.${PICTURE_EXT[blob.type]}`, place, blob }));
+  const done = await Promise.allSettled(added.map(({ file, blob }) => store(file, blob)));
+  try {
+    const failed = done.find((d) => d.status === 'rejected');
+    if (failed) throw failed.reason;
+    await db.setUserData({ [PICTURES_KEY]: [...savedPictures(), ...added.map(({ file, place }) => ({ file, place }))], [BACKGROUND_KEY]: BACKGROUND.MINE });
+  } catch (err) {
+    await removeImages(done.map((d) => d.value));
+    throw err;
+  }
+}
+export async function placePicture(file, place) {
+  await db.refreshUser();
+  await db.setUserData({ [PICTURES_KEY]: savedPictures().map((p) => (p.file === file ? { ...p, place } : p)) });
+}
+export async function removePicture({ file, url }) {
+  await db.refreshUser();
+  await db.setUserData({ [PICTURES_KEY]: savedPictures().filter((p) => p.file !== file) });
+  await removeImages([url]);
+}
 
 const HOME_QUOTE_KEY = 'book_journal_home_quote';
 /** The quote you chose for Home today. Undefined when you chose none today, or when it was deleted. */
