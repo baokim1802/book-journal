@@ -1,15 +1,22 @@
 // Picks the tiny flowers of the Roses background, and the charms of the other backgrounds. theme-roses.css and theme-charms.css say where they go; here each book, line and button gets its own flower or charm, size and tilt.
 // The choice follows from the text, so a flower stays the same when the page is redrawn. Home and the books under a quote get new flowers each time you open the app, and the tiny ones on Home also when the next book comes.
 
-const BLOOMS = ['mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
-const STEMS = ['bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'tulip-butter', 'lavender', 'berries', 'bell'];
-const LEAVES = ['leaf', 'fern', 'euca', 'heartleaf', 'tendril', 'single'];
-const LIGHT = ['pale', 'peach', 'butter', 'cream', 'daisy', 'cherry', 'anemone']; // easy to see on a filled button
-const TWIGS = ['twig-1', 'twig-2', 'twig-3', 'twig-4', 'twig-5', 'twig-6'];
-const BUNCHES = ['sprig', 'garland', 'bunch-1', 'bunch-2', 'bunch-3', 'bunch-4', 'bunch-5', 'bunch-6'];
+const ROSES = ['rose-heart', 'rose-garden', 'rose-coral', 'rose-open', 'rose-dog', 'rose-striped', 'rose-edged']; // each has its own kind of petals
+const ROSE_STEMS = ['rose-cup', 'rose-cup-red', 'rose-spray', 'rose-buds', 'rose-hips'];
+// Roses made in other ways: painted, drawn, in glass, sewn, cut from paper, in gold, on a plate and in wax.
+const ART = ['art-water', 'art-water-peach', 'art-ink', 'art-ink-open', 'art-glass', 'art-stitch', 'art-stitch-blue', 'art-cross', 'art-paper', 'art-paper-peach', 'art-cameo', 'art-china', 'art-seal'];
+const ART_SHARE = 0.5; // part of the flowers on books, titles and numbers that come from ART
+const ART_SCALE = 1.2; // larger than other flowers on a book, so you can see how they are made
+const BLOOMS = [...ROSES, 'mini', 'pale', 'dark', 'peach', 'butter', 'cream', 'lilac', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'pansy'];
+const STEMS = [...ROSE_STEMS, 'bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'tulip-butter', 'lavender', 'berries', 'bell'];
+const LEAVES = ['rose-leaf', 'leaf', 'fern', 'euca', 'heartleaf', 'tendril', 'single'];
+const LIGHT = ['rose-garden', 'rose-dog', 'rose-striped', 'rose-edged', 'pale', 'peach', 'butter', 'cream', 'daisy', 'cherry', 'anemone']; // easy to see on a filled button
+const TWIGS = ['twig-1', 'twig-2', 'twig-3', 'twig-4', 'twig-5', 'twig-6', 'twig-7', 'twig-8', 'twig-9', 'twig-10', 'twig-11', 'twig-12', 'twig-13', 'twig-14'];
+const BUNCHES = ['sprig', 'garland', 'bunch-1', 'bunch-2', 'bunch-3', 'bunch-4', 'bunch-5', 'bunch-6', 'bunch-7', 'bunch-8', 'bunch-9', 'bunch-10', 'bunch-11', 'bunch-12', 'bunch-13'];
 // For quotes: no big yellow or purple flowers. Some bunches still have a tiny one.
-const QUOTE_BUNCHES = ['garland', 'bunch-1', 'bunch-2', 'bunch-6'];
-const QUOTE_BLOOMS = ['mini', 'pale', 'dark', 'peach', 'cream', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'berries', 'bell'];
+const QUOTE_BUNCHES = ['garland', 'bunch-1', 'bunch-2', 'bunch-6', 'bunch-7', 'bunch-8', 'bunch-9', 'bunch-10', 'bunch-11', 'bunch-12', 'bunch-13'];
+const QUOTE_ART = ART.filter((name) => name !== 'art-glass'); // the glass has purple in it
+const QUOTE_BLOOMS = [...ROSES, ...ROSE_STEMS, 'mini', 'pale', 'dark', 'peach', 'cream', 'daisy', 'daisy-pink', 'cherry', 'wildrose', 'forget', 'anemone', 'bud', 'bud-cream', 'bud-peach', 'bud-wine', 'tulip-pink', 'berries', 'bell'];
 
 const BOOK = '.vol';
 const DECORATED = '#nav a, .top h1, .book h1, dialog h2, .extras h2, figcaption, .extras blockquote, .quote, .btn, .chip, .arrow, .story > div > small, .again > b, .again strong, .entry, .entry i, .n, .split i, .mini i, .bar i, .stack, .day, .day a';
@@ -65,14 +72,16 @@ function choose(random, list) {
   lastFrom.set(list, chosen);
   return chosen;
 }
+/** A flower from the list, or as often a rose from ART. */
+const chooseFlower = (random, flowers, roses = ART) => choose(random, random() < ART_SHARE ? roses : flowers);
 const between = (random, low, high) => low + random() * (high - low);
 const art = (name) => `var(--${name})`;
 
 /** Puts a bunch or a single flower on one corner of a book. `spot` is a or b: a book has two places for flowers. */
 function plant(book, spot, corner, random, bunch, large) {
-  const name = book.closest(QUOTED) ? choose(random, bunch ? QUOTE_BUNCHES : QUOTE_BLOOMS)
-    : choose(random, bunch ? BUNCHES : random() < 0.7 ? BLOOMS : [...STEMS, ...LEAVES]);
-  const size = bunch ? between(random, large ? 50 : 42, large ? 68 : 58) : between(random, large ? 18 : 22, large ? 27 : 33);
+  const name = book.closest(QUOTED) ? (bunch ? choose(random, QUOTE_BUNCHES) : chooseFlower(random, QUOTE_BLOOMS, QUOTE_ART))
+    : bunch ? choose(random, BUNCHES) : random() < 0.8 ? chooseFlower(random, BLOOMS) : choose(random, [...STEMS, ...LEAVES]);
+  const size = bunch ? between(random, large ? 50 : 42, large ? 68 : 58) : between(random, large ? 18 : 22, large ? 27 : 33) * (ART.includes(name) ? ART_SCALE : 1);
   book.style.setProperty(`--${spot}`, art(name));
   book.style.setProperty(`--${spot}-at`, bunch ? corner.bunch : corner.bloom);
   book.style.setProperty(`--${spot}-size`, `${size.toFixed(1)}%`);
@@ -103,7 +112,7 @@ function decorateBook(book, random) {
 function decorate(el, random) {
   const set = (name, value) => el.style.setProperty(name, value);
   const isLine = el.matches('.entry i');
-  set('--flower', isLine && random() >= FLOWER_ON_LINE ? 'none' : art(choose(random, BLOOMS)));
+  set('--flower', isLine && random() >= FLOWER_ON_LINE ? 'none' : art(chooseFlower(random, BLOOMS)));
   set('--stem', art(choose(random, random() < 0.5 ? STEMS : LEAVES)));
   set('--any', art(choose(random, random() < 0.4 ? BLOOMS : random() < 0.5 ? STEMS : LEAVES)));
   set('--light', art(choose(random, LIGHT)));

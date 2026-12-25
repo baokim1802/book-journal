@@ -4,7 +4,11 @@
   --friend: url(friend-roses.svg); /* the fox and its rose */
   --mini: url(rose-mini.webp); --pale: url(rose-mini-pale.webp); --dark: url(rose-mini-wine.webp); --bud: url(rose-budlet.webp); --leaf: url(rose-leaf.webp); --petal: url(rose-petal.webp); --sprig: url(rose-sprig.webp); --garland: url(rose-corner-classic.webp);
   --peach: url(bloom-rose-peach.webp); --butter: url(bloom-rose-butter.webp); --cream: url(bloom-rose-cream.webp); --lilac: url(bloom-rose-lilac.webp); --daisy: url(bloom-daisy.webp); --daisy-pink: url(bloom-daisy-pink.webp); --cherry: url(bloom-cherry.webp); --wildrose: url(bloom-wildrose.webp); --forget: url(bloom-forget.webp); --anemone: url(bloom-anemone.webp); --pansy: url(bloom-pansy.webp); --tulip-pink: url(bloom-tulip-pink.webp); --tulip-butter: url(bloom-tulip-butter.webp); --lavender: url(bloom-lavender.webp); --berries: url(bloom-berries.webp); --bell: url(bloom-bell.webp); --bud-cream: url(bloom-bud-cream.webp); --bud-peach: url(bloom-bud-peach.webp); --bud-wine: url(bloom-bud-wine.webp); --fern: url(bloom-fern.webp); --euca: url(bloom-euca.webp); --heartleaf: url(bloom-heartleaf.webp); --tendril: url(bloom-tendril.webp); --single: url(bloom-single.webp);
+  --rose-heart: url(bloom-rose-heart.webp); --rose-garden: url(bloom-rose-garden.webp); --rose-coral: url(bloom-rose-coral.webp); --rose-open: url(bloom-rose-open.webp); --rose-dog: url(bloom-rose-dog.webp); --rose-striped: url(bloom-rose-striped.webp); --rose-edged: url(bloom-rose-edged.webp); --rose-cup: url(bloom-rose-cup.webp); --rose-cup-red: url(bloom-rose-cup-red.webp); --rose-spray: url(bloom-rose-spray.webp); --rose-buds: url(bloom-rose-buds.webp); --rose-hips: url(bloom-rose-hips.webp); --rose-leaf: url(bloom-rose-leaf.webp);
   --bunch-1: url(rose-bunch-1.webp); --bunch-2: url(rose-bunch-2.webp); --bunch-3: url(rose-bunch-3.webp); --bunch-4: url(rose-bunch-4.webp); --bunch-5: url(rose-bunch-5.webp); --bunch-6: url(rose-bunch-6.webp); --twig-1: url(rose-twig.webp); --twig-2: url(rose-twig-2.webp); --twig-3: url(rose-twig-3.webp); --twig-4: url(rose-twig-4.webp); --twig-5: url(rose-twig-5.webp); --twig-6: url(rose-twig-6.webp);
+  --bunch-7: url(rose-bunch-7.webp); --bunch-8: url(rose-bunch-8.webp); --bunch-9: url(rose-bunch-9.webp); --bunch-10: url(rose-bunch-10.webp); --bunch-11: url(rose-bunch-11.webp); --bunch-12: url(rose-bunch-12.webp); --bunch-13: url(rose-bunch-13.webp); --twig-7: url(rose-twig-7.webp); --twig-8: url(rose-twig-8.webp); --twig-9: url(rose-twig-9.webp); --twig-10: url(rose-twig-10.webp); --twig-11: url(rose-twig-11.webp); --twig-12: url(rose-twig-12.webp); --twig-13: url(rose-twig-13.webp); --twig-14: url(rose-twig-14.webp);
+  /* roses made in other ways: painted, drawn, in glass, sewn, cut from paper, in gold, on a plate and in wax */
+  --art-water: url(rose-art-water.webp); --art-water-peach: url(rose-art-water-peach.webp); --art-ink: url(rose-art-ink.webp); --art-ink-open: url(rose-art-ink-open.webp); --art-glass: url(rose-art-glass.webp); --art-stitch: url(rose-art-stitch.webp); --art-stitch-blue: url(rose-art-stitch-blue.webp); --art-cross: url(rose-art-cross.webp); --art-paper: url(rose-art-paper.webp); --art-paper-peach: url(rose-art-paper-peach.webp); --art-cameo: url(rose-art-cameo.webp); --art-china: url(rose-art-china.webp); --art-seal: url(rose-art-seal.webp);
   --wipe: linear-gradient(90deg, #000 50%, transparent 60%) 0 0 / 250% 100% no-repeat; --ease: cubic-bezier(.45, .1, .4, 1); --open: cubic-bezier(.2, .7, .2, 1); --shut: cubic-bezier(.5, 0, .7, -.5); --crawl: crawl; --climb: climb;
   &[data-odd-visit] { --crawl: crawl-again; --climb: climb-again; }
   --hang: 26px; /* how far the garland hangs below the top bar */
@@ -13,9 +17,17 @@
   /* Petals fall slowly behind everything. The picture repeats, so the layer moves by one picture and starts again. */
   body::before { content: ''; position: fixed; z-index: -2; inset: -680px 0 0; pointer-events: none; background: url(rose-scatter.webp) 0 0 / 1480px 680px, url(rose-rain.webp) 0 0 / 760px 680px; opacity: .5; animation: petals 70s linear infinite; }
   &:has(.home, .big-quote) body::before { background: url(rose-rain.webp) 0 0 / 760px 680px; opacity: .45; } /* only petals next to the long vine */
-  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: var(--friend) right 28px bottom 14px / var(--fox, 84px) no-repeat, url(rose-corner-br.webp) right 2px bottom 2px / 150px no-repeat; opacity: .9; animation: var(--climb) 3s var(--ease) backwards; }
+  body::after { content: ''; position: fixed; z-index: -1; inset: 0; pointer-events: none; background: var(--friend) right calc(var(--piece) - 6px) bottom 10px / var(--fox, 72px) no-repeat, var(--page-rose) right 10px bottom 8px / var(--piece) no-repeat; opacity: .9; animation: var(--climb) 3s var(--ease) backwards; }
 
-  &:has(.stats) { --fox: 56px; } /* smaller, so the last months stay readable */
+  /* Each page has its own large rose in the corner: glass in the library, a sewn one in Collections, paint on a book, ink in Stats, a blue vase in the calendar and paper with the quotes. */
+  --piece: 190px; --page-rose: url(rose-page-glass.webp);
+  &:has(.tools [data-name='shelf']) { --piece: 112px; --fox: 56px; } /* smaller, so it stays next to the last book */
+  &:has([data-name='kind'], .about-set) { --page-rose: url(rose-page-stitch.webp); }
+  &:has(.book) { --page-rose: url(rose-page-water.webp); }
+  &:has(.stats) { --page-rose: url(rose-page-ink.webp); --piece: 130px; --fox: 56px; } /* smaller, so the last months stay readable */
+  &:has(.calendar) { --page-rose: url(rose-page-china.webp); }
+  &:has(.quote, .big-quote) { --page-rose: url(rose-page-paper.webp); }
+  &:has(.quote:nth-child(n + 7)) body::after { display: none; } /* the third row of quotes would cover most of it */
 
   /* ---------- top bar ---------- */
   #header { position: relative; z-index: 4; }
@@ -120,8 +132,8 @@
 @media (prefers-color-scheme: dark) { [data-background='roses']:not([data-theme='light']) { --on-button: var(--dark); } }
 @keyframes crawl { from { mask-position: 100% 0; } }
 @keyframes crawl-again { from { mask-position: 100% 0; } } /* the same as crawl: another name starts it again */
-@keyframes climb { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 156px) 0 0); } }
-@keyframes climb-again { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 156px) 0 0); } }
+@keyframes climb { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 206px) 0 0); } }
+@keyframes climb-again { from { clip-path: inset(calc(100% - 4px) 0 0); } to { clip-path: inset(calc(100% - 206px) 0 0); } }
 @keyframes pop { from { opacity: 0; scale: 0; } }
 @keyframes close { to { opacity: 0; scale: 0; } }
 @keyframes bloom { from { opacity: 0; transform: scale(.35) rotate(-14deg); } }
